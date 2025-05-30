@@ -7,8 +7,10 @@ from django.contrib.auth.models import User
 class Profile(models.Model):
   user = models.OneToOneField(User , on_delete=models.CASCADE)
   name = models.CharField(max_length=250)
-  cnic = models.IntegerField()
-  phone_number  = models.IntegerField()
+  cnic = models.CharField(max_length=50)
+  phone_number  = models.CharField()
   address = models.CharField(max_length=500)
   Job_title = models.CharField(max_length=250)
   image = models.ImageField(upload_to='profile_image/' , null=True , blank=True)
+  employee_id = models.CharField(max_length=100)
+  joining_date = models.DateField(null=True, blank=True)
