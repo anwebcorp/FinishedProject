@@ -75,3 +75,44 @@ class ProtectedProfileView(APIView):
             }, status=status.HTTP_200_OK)
         except Profile.DoesNotExist:
             return Response({'msg': 'Profile not found'}, status=status.HTTP_404_NOT_FOUND)
+
+
+@authentication_classes([JWTAuthentication])
+@permission_classes([IsAuthenticated])
+class AdminCreateEmployeeView(APIView):
+    """
+    Only Admin can create new employee with user.
+    """
+
+    def post(self, request):
+        if not request.user.is_staff:
+            return Response({'msg': 'Only admin can create employees'}, status=status.HTTP_403_FORBIDDEN)
+
+        serializer = ProfileSerializers(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({'msg': 'Employee created successfully', 'employee': serializer.data}, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@authentication_classes([JWTAuthentication])
+@permission_classes([IsAuthenticated])
+class AdminUpdateEmployeeView(APIView):
+    """
+    Only Admin can update an employee by ID.
+    """
+
+    def put(self, request, pk):
+        if not request.user.is_staff:
+            return Response({'msg': 'Only admin can update employees'}, status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            profile = Profile.objects.get(pk=pk)
+        except Profile.DoesNotExist:
+            return Response({'msg': 'Employee not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = ProfileSerializers(profile, data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({'msg': 'Employee updated successfully', 'employee': serializer.data}, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
