@@ -1,9 +1,11 @@
+# your_django_project/your_app_name/serializers.py
+
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from .models import Profile
 from datetime import date
-from dateutil.relativedelta import relativedelta
-
+from dateutil.relativedelta import relativedelta # type: ignore
+import json # <--- ADD THIS IMPORT
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
@@ -12,11 +14,11 @@ class UserSerializer(serializers.ModelSerializer):
         extra_kwargs = {'password': {'write_only': True}}
 
     def create(self, validated_data):
+        # Using create_user to handle password hashing
         return User.objects.create_user(**validated_data)
 
-
 class ProfileSerializers(serializers.ModelSerializer):
-    user = UserSerializer()
+    user = UserSerializer(required=False) # Keep this for serialization (reading) but not strictly required for deserialization (writing)
     time_since_joining = serializers.SerializerMethodField()
 
     class Meta:
@@ -37,23 +39,52 @@ class ProfileSerializers(serializers.ModelSerializer):
         return f"It has been {years} years, {months} months, and {days} days since the joining date."
 
     def create(self, validated_data):
-        user_data = validated_data.pop('user', None)
+        # Access raw data from request
+        user_data_raw = self.initial_data.get('user')
+        user_data = None
+
+        if user_data_raw:
+            try:
+                # Attempt to parse the 'user' field as JSON
+                user_data = json.loads(user_data_raw)
+            except json.JSONDecodeError:
+                # If it's not a valid JSON string (e.g., if application/json was sent),
+                # it might already be a dictionary. Handle this case, though unlikely with FormData.
+                user_data = user_data_raw
+        
+        # Remove 'user' from validated_data because we are handling its creation separately
+        # DRF might try to process the string 'user' if not explicitly removed.
+        validated_data.pop('user', None)
+
         if user_data:
-            user = User.objects.create_user(**user_data)
+            # Validate user_data using the UserSerializer
+            user_serializer = UserSerializer(data=user_data)
+            user_serializer.is_valid(raise_exception=True) # Validate and raise errors if invalid
+            user = user_serializer.save() # Create the User instance
+
+            # Create the Profile instance, linking to the newly created User
             profile = Profile.objects.create(user=user, **validated_data)
             return profile
         raise serializers.ValidationError({"user": "User data is required to create profile."})
 
     def update(self, instance, validated_data):
-        user_data = validated_data.pop('user', None)
+        # Similar logic for handling 'user' data during updates
+        user_data_raw = self.initial_data.get('user')
+        user_data = None
+        if user_data_raw:
+            try:
+                user_data = json.loads(user_data_raw)
+            except json.JSONDecodeError:
+                user_data = user_data_raw # Should be a dictionary if parsed by DRF
+
+        validated_data.pop('user', None) # Pop to avoid conflicts
 
         if user_data:
             user = instance.user
-            user.username = user_data.get('username', user.username)
-            user.email = user_data.get('email', user.email)
-            if user_data.get('password'):
-                user.set_password(user_data['password'])
-            user.save()
+            # Pass instance to update existing user
+            user_serializer = UserSerializer(instance=user, data=user_data, partial=True) # partial=True for partial updates
+            user_serializer.is_valid(raise_exception=True)
+            user_serializer.save()
 
         # Update Profile fields
         for attr, value in validated_data.items():
