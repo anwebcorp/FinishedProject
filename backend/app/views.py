@@ -1,11 +1,16 @@
+# your_django_project/app/views.py
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework.decorators import authentication_classes, permission_classes
 from django.contrib.auth import authenticate
+
+# Crucial import for RefreshToken
+from rest_framework_simplejwt.tokens import RefreshToken
+
 from .models import Profile
 from .serializers import ProfileSerializers, LoginSerializers
 
@@ -100,6 +105,7 @@ class AdminCreateEmployeeView(APIView):
 class AdminUpdateEmployeeView(APIView):
     """
     Only Admin can update an employee by ID.
+    Handles both PUT (full update) and PATCH (partial update).
     """
 
     def put(self, request, pk):
@@ -111,7 +117,24 @@ class AdminUpdateEmployeeView(APIView):
         except Profile.DoesNotExist:
             return Response({'msg': 'Employee not found'}, status=status.HTTP_404_NOT_FOUND)
 
+        # For PUT, we expect a full representation
         serializer = ProfileSerializers(profile, data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({'msg': 'Employee updated successfully', 'employee': serializer.data}, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def patch(self, request, pk):
+        if not request.user.is_staff:
+            return Response({'msg': 'Only admin can update employees'}, status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            profile = Profile.objects.get(pk=pk)
+        except Profile.DoesNotExist:
+            return Response({'msg': 'Employee not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        # For PATCH, use partial=True for partial updates
+        serializer = ProfileSerializers(profile, data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
             return Response({'msg': 'Employee updated successfully', 'employee': serializer.data}, status=status.HTTP_200_OK)
