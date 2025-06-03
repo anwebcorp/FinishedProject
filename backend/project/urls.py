@@ -24,11 +24,11 @@ urlpatterns = [
     path('api/create-employee/', AdminCreateEmployeeView.as_view(), name='create_employee'),
     path('api/update-employee/<int:pk>/', AdminUpdateEmployeeView.as_view(), name='update_employee'),
     
-    #documents
-    #create and get
-    path('profiles/<int:profile_id>/documents/', EmployeeDocumentListCreateView.as_view(), name='employee-docs'),
-    #update and deleteS
-    path('documents/<int:doc_id>/', AdminUpdateDeleteDocumentView.as_view(), name='update-delete-doc'),
+    # documents
+    # create and get
+    path('api/profiles/<int:profile_id>/documents/', EmployeeDocumentListCreateView.as_view(), name='employee-docs'),
+    # update and delete
+    path('api/documents/<int:doc_id>/', AdminUpdateDeleteDocumentView.as_view(), name='update-delete-doc'),
 
     # JWT Token Endpoints
     path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
