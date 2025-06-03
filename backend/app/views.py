@@ -1,5 +1,3 @@
-# your_django_project/app/views.py
-
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -11,8 +9,8 @@ from django.contrib.auth import authenticate
 # Crucial import for RefreshToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Profile
-from .serializers import ProfileSerializers, LoginSerializers
+from .models import Profile , EmployeeDocument
+from .serializers import ProfileSerializers, LoginSerializers , EmployeeDocumentSerializer
 
 
 class CustomJWTLoginView(APIView):
@@ -139,3 +137,88 @@ class AdminUpdateEmployeeView(APIView):
             serializer.save()
             return Response({'msg': 'Employee updated successfully', 'employee': serializer.data}, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+
+#documents added, get and post
+    
+@authentication_classes([JWTAuthentication])
+@permission_classes([IsAuthenticated])
+class EmployeeDocumentListCreateView(APIView):
+    """
+    Admin can upload documents, employees can only view their own documents.
+    """
+
+    def get(self, request, profile_id):
+        user = request.user
+
+        # Agar user staff nahi hai, to sirf apna profile_id dekh sakta hai
+        if not user.is_staff:
+            try:
+                own_profile = Profile.objects.get(user=user)
+                if own_profile.id != profile_id:
+                    return Response({'msg': 'Unauthorized access'}, status=status.HTTP_403_FORBIDDEN)
+            except Profile.DoesNotExist:
+                return Response({'msg': 'Profile not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Get documents for that profile
+        try:
+            profile = Profile.objects.get(pk=profile_id)
+        except Profile.DoesNotExist:
+            return Response({'msg': 'Profile not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        documents = profile.documents.all()
+        serializer = EmployeeDocumentSerializer(documents, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def post(self, request, profile_id):
+        # Sirf admin add kar sakta hai
+        if not request.user.is_staff:
+            return Response({'msg': 'Only admin can add documents'}, status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            profile = Profile.objects.get(pk=profile_id)
+        except Profile.DoesNotExist:
+            return Response({'msg': 'Profile not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        data = request.data.copy()
+        data['profile'] = profile.id
+        serializer = EmployeeDocumentSerializer(data=data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({'msg': 'Document uploaded successfully', 'document': serializer.data}, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)    
+    
+
+#delete and update    
+@authentication_classes([JWTAuthentication])
+@permission_classes([IsAuthenticated])
+class AdminUpdateDeleteDocumentView(APIView):
+    """
+    Admin can update or delete a document.
+    """
+
+    def put(self, request, doc_id):
+        if not request.user.is_staff:
+            return Response({'msg': 'Only admin can update documents'}, status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            document = EmployeeDocument.objects.get(pk=doc_id)
+        except EmployeeDocument.DoesNotExist:
+            return Response({'msg': 'Document not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = EmployeeDocumentSerializer(document, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({'msg': 'Document updated', 'document': serializer.data}, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def delete(self, request, doc_id):
+        if not request.user.is_staff:
+            return Response({'msg': 'Only admin can delete documents'}, status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            document = EmployeeDocument.objects.get(pk=doc_id)
+            document.delete()
+            return Response({'msg': 'Document deleted'}, status=status.HTTP_204_NO_CONTENT)
+        except EmployeeDocument.DoesNotExist:
+            return Response({'msg': 'Document not found'}, status=status.HTTP_404_NOT_FOUND)

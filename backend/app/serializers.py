@@ -1,11 +1,10 @@
-# your_django_project/your_app_name/serializers.py
-
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import Profile
+from .models import Profile , EmployeeDocument
 from datetime import date
 from dateutil.relativedelta import relativedelta # type: ignore
 import json # <--- ADD THIS IMPORT
+
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
@@ -16,10 +15,16 @@ class UserSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         # Using create_user to handle password hashing
         return User.objects.create_user(**validated_data)
+    
+class EmployeeDocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EmployeeDocument
+        fields = ['id', 'profile' , 'document_image', 'caption', 'uploaded_at']    
 
 class ProfileSerializers(serializers.ModelSerializer):
-    user = UserSerializer(required=False) # Keep this for serialization (reading) but not strictly required for deserialization (writing)
+    user = UserSerializer(required=False)
     time_since_joining = serializers.SerializerMethodField()
+    documents = EmployeeDocumentSerializer(many = True , read_only = True)
 
     class Meta:
         model = Profile
