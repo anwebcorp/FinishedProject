@@ -1,0 +1,59 @@
+from django.shortcuts import render
+from rest_framework.views import APIView
+from profilepage.models import Profile , EmployeeDocument
+from profilepage.serializers import ProfileSerializers , EmployeeDocumentSerializer
+from .serializers import LoginSerializers , UserSerializer
+from django.contrib.auth import authenticate
+from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework import status
+# Create your views here.
+
+
+
+
+class CustomJWTLoginView(APIView):
+    """
+    Custom login view that returns JWT token and profile info in one response.
+    """
+
+    def post(self, request):
+        serializer = LoginSerializers(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        username = serializer.validated_data['username']
+        password = serializer.validated_data['password']
+
+        user = authenticate(username=username, password=password)
+
+        if not user:
+            return Response({'msg': 'Invalid credentials'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Generate JWT tokens
+        refresh = RefreshToken.for_user(user)
+        tokens = {
+            'refresh': str(refresh),
+            'access': str(refresh.access_token),
+        }
+
+        # Staff user (return all profiles)
+        if user.is_staff:
+            profiles = Profile.objects.all()
+            serialized = ProfileSerializers(profiles, many=True)
+            return Response({
+                'msg': 'Admin Login Successful',
+                'token': tokens,
+                'profiles': serialized.data
+            }, status=status.HTTP_200_OK)
+
+        # Normal user (return own profile)
+        try:
+            profile = Profile.objects.get(user=user)
+            serialized = ProfileSerializers(profile)
+            return Response({
+                'msg': 'User Login Successful',
+                'token': tokens,
+                'profile': serialized.data
+            }, status=status.HTTP_200_OK)
+        except Profile.DoesNotExist:
+            return Response({'msg': 'Profile not found'}, status=status.HTTP_404_NOT_FOUND)
