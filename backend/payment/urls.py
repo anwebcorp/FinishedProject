@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import PaymentMonthView, AdvancePaymentView
+from .views import PaymentMonthView, AdvancePaymentView , UserPaymentHistoryView
 
 urlpatterns = [
     # Get, Create, Update month records
@@ -7,4 +7,5 @@ urlpatterns = [
 
     # Add advance payment
     path('payments/advance/<int:month_id>/', AdvancePaymentView.as_view(), name='advance-payment'),
+    path('my-payments/', UserPaymentHistoryView.as_view(), name='user_payments'),
 ]

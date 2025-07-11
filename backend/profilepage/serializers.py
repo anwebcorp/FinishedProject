@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from dateutil.relativedelta import relativedelta 
 import json 
 from login.serializers import UserSerializer
+from payment.models import PaymentMonth
 
 
 
@@ -17,10 +18,16 @@ class ProfileSerializers(serializers.ModelSerializer):
     user = UserSerializer(required=False)
     time_since_joining = serializers.SerializerMethodField()
     documents = EmployeeDocumentSerializer(many = True , read_only = True)
+    total_paid = serializers.SerializerMethodField()
 
     class Meta:
         model = Profile
         fields = '__all__'
+
+
+    def get_total_paid(self, obj):
+        return sum(month.final_payment for month in obj.payment_months.filter(status='Paid'))
+    
 
     def get_time_since_joining(self, obj):
         if not obj.joining_date:

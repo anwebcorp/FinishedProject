@@ -89,3 +89,24 @@ class AdvancePaymentView(APIView):
             return Response({'msg': 'Advance added', 'data': serializer.data}, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+
+
+@authentication_classes([JWTAuthentication])
+@permission_classes([IsAuthenticated])
+class UserPaymentHistoryView(APIView):
+    def get(self, request):
+        user = request.user
+
+        try:
+            profile = user.profile  # OneToOne relation assumed
+        except:
+            return Response({"msg": "Profile not found"}, status=404)
+
+        payments = PaymentMonth.objects.filter(profile=profile).order_by('-month')
+        serializer = PaymentMonthSerializer(payments, many=True)
+
+        return Response({
+            "msg": "Your payment history",
+            "payments": serializer.data
+        })
+
