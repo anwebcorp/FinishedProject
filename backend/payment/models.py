@@ -2,34 +2,72 @@ from django.db import models
 from profilepage.models import Profile
 
 class PaymentMonth(models.Model):
-    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='payment_months')
+    STATUS_CHOICES = (
+        ('Paid', 'Paid'),
+        ('Unpaid', 'Unpaid')
+    )
+
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='salary_slips')
     month = models.CharField(max_length=50)
-    base_salary = models.DecimalField(max_digits=10, decimal_places=2)
-    final_payment = models.DecimalField(max_digits=10, decimal_places=2, default=0)
-    status = models.CharField(max_length=10, choices=[('Paid', 'Paid'), ('Unpaid', 'Unpaid')], default='Unpaid')
+    basic_salary = models.PositiveIntegerField(default=0)
+
+    leave_deduction = models.PositiveIntegerField(default=0)
+    leave_deduction_message = models.TextField(blank=True)
+
+    equipment_recovery = models.PositiveIntegerField(default=0)
+    equipment_recovery_message = models.TextField(blank=True)
+
+    loan_deduction = models.PositiveIntegerField(default=0)
+    loan_deduction_message = models.TextField(blank=True)
+
+    total_advance = models.PositiveIntegerField(default=0)
+    net_pay = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='Unpaid')
+
     created_at = models.DateTimeField(auto_now_add=True)
-
-    def calculate_final_payment(self):
-        advances = self.advances.all()
-        total_advance = sum(a.amount for a in advances)
-        return self.base_salary - total_advance
-
-    def save(self, *args, **kwargs):
-        if not self.pk:
-            super().save(*args, **kwargs)  # pehle save taake pk generate ho
-        self.final_payment = self.calculate_final_payment()
-        super().save(update_fields=['final_payment'])  # sirf final_payment update
 
     def __str__(self):
         return f"{self.profile.name} - {self.month}"
+    
+
+    def save(self, *args, **kwargs):
+        self.total_advance = sum(a.amount for a in self.advances.all()) if self.pk else 0
+        self.net_pay = (
+            self.basic_salary
+            - self.leave_deduction
+            - self.equipment_recovery
+            - self.loan_deduction
+            - self.total_advance
+        )
+        super().save(*args, **kwargs)
+
 
 
 
 class AdvancePayment(models.Model):
     payment_month = models.ForeignKey(PaymentMonth, on_delete=models.CASCADE, related_name='advances')
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
-    note = models.CharField(max_length=255, blank=True)
-    given_on = models.DateTimeField(auto_now_add=True)
+    amount = models.PositiveIntegerField()
+    note = models.CharField(max_length=255)
+    given_on = models.DateField()
 
     def __str__(self):
-        return f"Advance {self.amount} for {self.payment_month}"
+        return f"{self.payment_month.profile.name} - {self.note} ({self.amount})"
+    
+
+
+class PaidTillJoining(models.Model):
+    profile = models.OneToOneField(Profile, on_delete=models.CASCADE, related_name='total_paid')
+    joining_date = models.DateField()
+    initial_amount = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.profile.name} - Initial: ₹{self.initial_amount}"
+
+class MonthlyPaidAddition(models.Model):
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='monthly_payments', null=True)
+    month = models.CharField(max_length=20)  # Format: "January 2025"
+    amount = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.profile.name} - {self.month}: ₹{self.amount}"

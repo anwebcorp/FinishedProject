@@ -1,112 +1,87 @@
-from rest_framework.views import APIView
+from rest_framework import generics, permissions
+from .models import PaymentMonth , PaidTillJoining, MonthlyPaidAddition
+from .serializers import PaymentMonthSerializer ,  PaidTillJoiningSerializer, MonthlyPaidAdditionSerializer
+from profilepage.models import Profile
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.viewsets import ModelViewSet
 from rest_framework.permissions import IsAuthenticated
-from rest_framework_simplejwt.authentication import JWTAuthentication
-from rest_framework.decorators import authentication_classes, permission_classes
-
-from .models import Profile, PaymentMonth, AdvancePayment
-from .serializers import PaymentMonthSerializer, AdvancePaymentSerializer
-
-
-@authentication_classes([JWTAuthentication])
-@permission_classes([IsAuthenticated])
-class PaymentMonthView(APIView):
-
-    def get(self, request, profile_id):
-        user = request.user
-        try:
-            profile = Profile.objects.get(pk=profile_id)
-            if not user.is_staff and profile.user != user:
-                return Response({'msg': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
-
-            months = profile.payment_months.all().order_by('-created_at')
-            serializer = PaymentMonthSerializer(months, many=True)
-            return Response(serializer.data, status=status.HTTP_200_OK)
-        except Profile.DoesNotExist:
-            return Response({'msg': 'Profile not found'}, status=status.HTTP_404_NOT_FOUND)
-
-    def post(self, request, profile_id):
-        if not request.user.is_staff:
-            return Response({'msg': 'Only admin can create months'}, status=status.HTTP_403_FORBIDDEN)
-
-        try:
-            profile = Profile.objects.get(pk=profile_id)
-        except Profile.DoesNotExist:
-            return Response({'msg': 'Profile not found'}, status=status.HTTP_404_NOT_FOUND)
-
-        data = request.data.copy()
-        data['profile'] = profile.id
-        serializer = PaymentMonthSerializer(data=data)
-        if serializer.is_valid():
-            serializer.save()
-            return Response({'msg': 'Month created', 'data': serializer.data}, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-    def put(self, request, profile_id):
-        if not request.user.is_staff:
-            return Response({'msg': 'Only admin can update salary/status'}, status=status.HTTP_403_FORBIDDEN)
-
-        try:
-            profile = Profile.objects.get(pk=profile_id)
-        except Profile.DoesNotExist:
-            return Response({'msg': 'Profile not found'}, status=status.HTTP_404_NOT_FOUND)
-
-        month_name = request.data.get('month')
-        try:
-            payment_month = PaymentMonth.objects.get(profile=profile, month=month_name)
-        except PaymentMonth.DoesNotExist:
-            return Response({'msg': 'Month record not found'}, status=status.HTTP_404_NOT_FOUND)
-
-        serializer = PaymentMonthSerializer(payment_month, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response({'msg': 'Month updated', 'data': serializer.data}, status=status.HTTP_200_OK)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-
-#advances
-
-@authentication_classes([JWTAuthentication])
-@permission_classes([IsAuthenticated])
-class AdvancePaymentView(APIView):
-    def post(self, request, month_id):
-        if not request.user.is_staff:
-            return Response({'msg': 'Only admin can give advance'}, status=status.HTTP_403_FORBIDDEN)
-
-        try:
-            month = PaymentMonth.objects.get(pk=month_id)
-        except PaymentMonth.DoesNotExist:
-            return Response({'msg': 'Month not found'}, status=status.HTTP_404_NOT_FOUND)
-
-        data = request.data.copy()
-        data['payment_month'] = month.id
-        serializer = AdvancePaymentSerializer(data=data)
-        if serializer.is_valid():
-            serializer.save()
-            # recalculate final_payment
-            month.save()
-            return Response({'msg': 'Advance added', 'data': serializer.data}, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+from rest_framework import viewsets
 
 
 
-@authentication_classes([JWTAuthentication])
-@permission_classes([IsAuthenticated])
-class UserPaymentHistoryView(APIView):
-    def get(self, request):
-        user = request.user
+class IsAdminOrReadOnly(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if request.user.is_staff:
+            return True
+        return request.meathod in permissions.SAFE_METHODS
 
-        try:
-            profile = user.profile  # OneToOne relation assumed
-        except:
-            return Response({"msg": "Profile not found"}, status=404)
 
-        payments = PaymentMonth.objects.filter(profile=profile).order_by('-month')
-        serializer = PaymentMonthSerializer(payments, many=True)
+class PaymentMonthListCreateView(generics.ListCreateAPIView):
+    queryset = PaymentMonth.objects.all()
+    serializer_class = PaymentMonthSerializer
+    permission_classes = [IsAdminOrReadOnly]
 
-        return Response({
-            "msg": "Your payment history",
-            "payments": serializer.data
-        })
 
+class PaymentMonthDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = PaymentMonth.objects.all()
+    serializer_class = PaymentMonthSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+
+class MySalarySlipsView(generics.ListAPIView):
+    serializer_class = PaymentMonthSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        profile = Profile.objects.get(user=self.request.user)
+        return PaymentMonth.objects.filter(profile=profile)
+    
+
+    
+class PaidTillJoiningCreateView(generics.CreateAPIView):
+    queryset = PaidTillJoining.objects.all()
+    serializer_class = PaidTillJoiningSerializer
+    permission_classes = [permissions.IsAdminUser]
+
+# 👇 Employees can view their total paid amount
+class TotalPaidView(generics.RetrieveAPIView):
+    serializer_class = PaidTillJoiningSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_object(self):
+        profile = Profile.objects.get(user=self.request.user)
+        return PaidTillJoining.objects.get(profile=profile)
+
+# 👇 2. Admin can add monthly payments
+class MonthlyPaidAddView(generics.ListCreateAPIView):
+    serializer_class = MonthlyPaidAdditionSerializer
+    permission_classes = [permissions.IsAdminUser]
+
+    def get_queryset(self):
+        return MonthlyPaidAddition.objects.all()
+
+# 👇 3. Employees can view their monthly payments
+class EmployeeMonthlyPaymentsView(generics.ListAPIView):
+    serializer_class = MonthlyPaidAdditionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        profile = Profile.objects.get(user=self.request.user)
+        return MonthlyPaidAddition.objects.filter(profile=profile)
+
+# 👇 4. Admin can set initial paid till joining amount for a profile (One-time only)
+class AdminSetInitialPaidView(generics.CreateAPIView):
+    serializer_class = PaidTillJoiningSerializer
+    permission_classes = [permissions.IsAdminUser]
+
+    def create(self, request, *args, **kwargs):
+        profile_id = request.data.get('profile')
+
+        if PaidTillJoining.objects.filter(profile_id=profile_id).exists():
+            return Response(
+                {"profile": ["paid till joining with this profile already exists."]},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        return super().create(request, *args, **kwargs)

@@ -1,15 +1,16 @@
 from django.contrib import admin
-from .models import PaymentMonth , AdvancePayment
+from .models import PaymentMonth, AdvancePayment , PaidTillJoining, MonthlyPaidAddition
 
 
-
-class AdvancePaymentInline(admin.TabularInline):
+class AdvancePaymentInline(admin.TabularInline):  # you can also use StackedInline
     model = AdvancePayment
-    extra = 0
+    extra = 1  
 
 class PaymentMonthAdmin(admin.ModelAdmin):
+    list_display = ('id' , 'profile', 'month', 'basic_salary', 'net_pay', 'status')
     inlines = [AdvancePaymentInline]
-    list_display = ['id' , 'profile' , 'month' , 'final_payment' , 'status']
+
 
 admin.site.register(PaymentMonth, PaymentMonthAdmin)
-admin.site.register(AdvancePayment)
+admin.site.register(AdvancePayment) 
+

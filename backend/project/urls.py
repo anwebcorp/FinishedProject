@@ -9,5 +9,7 @@ urlpatterns = [
     path('api/' , include('login.urls')),
     path('api/' , include('profilepage.urls')),
     path('api/', include('payment.urls')),
+    path('api/' , include('attendance.urls')),
+    path('api/', include('attendance.urls')),
 
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
