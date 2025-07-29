@@ -1,6 +1,19 @@
 from rest_framework import serializers
 from .models import PaymentMonth, AdvancePayment , PaidTillJoining, MonthlyPaidAddition
 from django.utils import timezone
+from rest_framework import serializers
+from .models import PaymentMonth
+from profilepage.models import Profile
+
+
+class PaymentMonthSerializer(serializers.ModelSerializer):
+    # This will allow you to pass profile's ID (e.g., 1, 2, 3) in the request
+    profile = serializers.PrimaryKeyRelatedField(queryset=Profile.objects.all(), required=True)
+
+    class Meta:
+        model = PaymentMonth
+        fields = '__all__' 
+
 
 class AdvancePaymentSerializer(serializers.ModelSerializer):
     class Meta:

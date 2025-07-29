@@ -1,5 +1,13 @@
 from django.db import models
 from profilepage.models import Profile
+from django.db import models
+from profilepage.models import Profile
+
+
+class PaymentMonth(models.Model):
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='payment_months')
+    month = models.CharField(max_length=50)
+    basic_salary = models.DecimalField(max_digits=10, decimal_places=2)
 
 class PaymentMonth(models.Model):
     STATUS_CHOICES = (
