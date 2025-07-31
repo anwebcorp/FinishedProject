@@ -1,22 +1,21 @@
 from django.contrib import admin
-from .models import AttendanceSheet, AttendanceRecord, AttendanceSummary
+from .models import MonthlyAttendanceSheet, DailyAttendanceEntry
 
+class DailyAttendanceEntryInline(admin.TabularInline):
+    model = DailyAttendanceEntry
+    extra = 1  # Extra blank rows
+    fields = ('date', 'day', 'status')
+    readonly_fields = ('day',)
 
-class AttendanceRecordInline(admin.TabularInline):
-    model = AttendanceRecord
-    extra = 1  # Kitni empty rows hon by default
-    autocomplete_fields = ['sheet']
+@admin.register(MonthlyAttendanceSheet)
+class MonthlyAttendanceSheetAdmin(admin.ModelAdmin):
+    list_display = ('id' , 'profile', 'month', 'year', 'status', 'created_at')
+    list_filter = ('status', 'month', 'year')
+    search_fields = ('profile__name', 'month', 'year')
+    inlines = [DailyAttendanceEntryInline]
 
-
-class AttendanceSummaryInline(admin.StackedInline):
-    model = AttendanceSummary
-    extra = 0
-    max_num = 1
-
-
-@admin.register(AttendanceSheet)
-class AttendanceSheetAdmin(admin.ModelAdmin):
-    list_display = ['profile', 'month', 'year']
-    inlines = [AttendanceRecordInline, AttendanceSummaryInline]
-    search_fields = ['profile__name', 'month', 'year']
-    list_filter = ['month', 'year']
+@admin.register(DailyAttendanceEntry)
+class DailyAttendanceEntryAdmin(admin.ModelAdmin):
+    list_display = ('sheet', 'date', 'day', 'status')
+    list_filter = ('status', 'day')
+    search_fields = ('sheet__profile__name', 'date')
