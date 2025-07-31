@@ -1,3 +1,5 @@
+# backend/api/serializers.py
+
 from rest_framework import serializers
 from .models import MonthlyAttendanceSheet, DailyAttendanceEntry
 
@@ -19,7 +21,8 @@ class MonthlyAttendanceSheetSerializer(serializers.ModelSerializer):
     class Meta:
         model = MonthlyAttendanceSheet
         fields = ['id', 'profile', 'profile_name', 'month', 'year', 'status', 'entries', 'summary']
-        read_only_fields = ['profile_name', 'summary']
+        # ADD 'profile' to read_only_fields here
+        read_only_fields = ['profile_name', 'summary', 'profile']
 
     def create(self, validated_data):
         entries_data = validated_data.pop('entries')
@@ -30,6 +33,7 @@ class MonthlyAttendanceSheetSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         entries_data = validated_data.pop('entries', None)
+        # No need to explicitly handle 'profile' here if it's read_only
         instance.month = validated_data.get('month', instance.month)
         instance.year = validated_data.get('year', instance.year)
         instance.status = validated_data.get('status', instance.status)
@@ -48,7 +52,7 @@ class MonthlyAttendanceSheetSerializer(serializers.ModelSerializer):
         absent = obj.entries.filter(status='Absent').count()
         leave = obj.entries.filter(status='Leave').count()
         return {
-            "present": present,
-            "absent": absent,
-            "leave": leave
+            'present': present,
+            'absent': absent,
+            'leave': leave,
         }
