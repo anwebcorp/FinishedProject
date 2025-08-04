@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'profilepage',
     'payment',
     'attendance',
+    'suppliers',
     'rest_framework',
     'rest_framework_simplejwt',
 
