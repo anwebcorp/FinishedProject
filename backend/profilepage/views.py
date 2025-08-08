@@ -1,3 +1,4 @@
+# views.py
 from django.shortcuts import render
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -175,3 +176,17 @@ class AdminUpdateDeleteDocumentView(APIView):
             return Response({'msg': 'Document deleted'}, status=status.HTTP_204_NO_CONTENT)
         except EmployeeDocument.DoesNotExist:
             return Response({'msg': 'Document not found'}, status=status.HTTP_404_NOT_FOUND)
+
+@authentication_classes([JWTAuthentication])
+@permission_classes([IsAuthenticated])
+class AdminEmployeeListView(APIView):
+    """
+    Only Admin can view a list of all employee profiles.
+    """
+    def get(self, request):
+        if not request.user.is_staff:
+            return Response({'msg': 'Only admin can view employee list'}, status=status.HTTP_403_FORBIDDEN)
+        
+        employees = Profile.objects.all()
+        serializer = ProfileSerializers(employees, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)

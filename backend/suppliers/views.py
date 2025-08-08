@@ -35,33 +35,10 @@ class IsAdminOrReadOnly(IsAdminUser):
 
 # Views for Supplier Management (Admin Only) - NO CHANGE
 # ... [SupplierCreateAPIView, SupplierListAPIView, SupplierDetailAPIView] ...
-class SupplierCreateAPIView(APIView):
+class SupplierCreateAPIView(CreateAPIView):
+    queryset = Supplier.objects.all()
+    serializer_class = SupplierSerializer
     permission_classes = [IsAdminUser]
-
-    def post(self, request, *args, **kwargs):
-        user_data = request.data.get('user', {})
-        username = user_data.get('username')
-        password = user_data.get('password')
-        first_name = user_data.get('first_name', '') 
-        last_name = user_data.get('last_name', '')   
-        email = user_data.get('email', '') 
-        
-        if not username or not password:
-            return Response(
-                {"detail": "Username and password are required for new supplier."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        try:
-            user = User.objects.create_user(username=username, password=password , first_name=first_name , last_name=last_name , email=email)
-            supplier_serializer = SupplierSerializer(data=request.data)
-            supplier_serializer.is_valid(raise_exception=True)
-            supplier_serializer.save(user=user)
-            return Response(supplier_serializer.data, status=status.HTTP_201_CREATED)
-        except Exception as e:
-            if user:
-                user.delete()
-            return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 class SupplierListAPIView(ListAPIView):
     queryset = Supplier.objects.all()

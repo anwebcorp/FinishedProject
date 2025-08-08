@@ -6,7 +6,7 @@ from dateutil.relativedelta import relativedelta
 import json 
 from login.serializers import UserSerializer
 from payment.models import PaymentMonth
-
+from .models import Supplier
 
 
 class EmployeeDocumentSerializer(serializers.ModelSerializer):
@@ -38,54 +38,77 @@ class ProfileSerializers(serializers.ModelSerializer):
         return f"It has been {years} years, {months} months, and {days} days since the joining date."
 
     def create(self, validated_data):
-        # Access raw data from request
         user_data_raw = self.initial_data.get('user')
         user_data = None
 
-        if user_data_raw:
+        if isinstance(user_data_raw, str):
             try:
-                # Attempt to parse the 'user' field as JSON
                 user_data = json.loads(user_data_raw)
             except json.JSONDecodeError:
-                # If it's not a valid JSON string (e.g., if application/json was sent),
-                # it might already be a dictionary. Handle this case, though unlikely with FormData.
-                user_data = user_data_raw
+                raise serializers.ValidationError({"user": "Invalid JSON format for user data."})
+        else:
+            user_data = user_data_raw
         
-        # Remove 'user' from validated_data because we are handling its creation separately
-        # DRF might try to process the string 'user' if not explicitly removed.
         validated_data.pop('user', None)
 
         if user_data:
-            # Validate user_data using the UserSerializer
             user_serializer = UserSerializer(data=user_data)
-            user_serializer.is_valid(raise_exception=True) # Validate and raise errors if invalid
-            user = user_serializer.save() # Create the User instance
+            user_serializer.is_valid(raise_exception=True)
+            user = user_serializer.save()
 
-            # Create the Profile instance, linking to the newly created User
             profile = Profile.objects.create(user=user, **validated_data)
             return profile
         raise serializers.ValidationError({"user": "User data is required to create profile."})
 
     def update(self, instance, validated_data):
-        # Similar logic for handling 'user' data during updates
         user_data_raw = self.initial_data.get('user')
         user_data = None
         if user_data_raw:
             try:
                 user_data = json.loads(user_data_raw)
             except json.JSONDecodeError:
-                user_data = user_data_raw # Should be a dictionary if parsed by DRF
-
-        validated_data.pop('user', None) # Pop to avoid conflicts
+                user_data = user_data_raw
+        
+        validated_data.pop('user', None)
 
         if user_data:
             user = instance.user
-            # Pass instance to update existing user
-            user_serializer = UserSerializer(instance=user, data=user_data, partial=True) # partial=True for partial updates
+            user_serializer = UserSerializer(instance=user, data=user_data, partial=True)
             user_serializer.is_valid(raise_exception=True)
             user_serializer.save()
 
-        # Update Profile fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        return instance
+
+class SupplierSerializer(serializers.ModelSerializer):
+    user = UserSerializer(required=False)
+    
+    class Meta:
+        model = Supplier
+        fields = ['id', 'name', 'cnic', 'contact_number', 'contact_person', 'address', 'profile_image', 'user']
+
+    def create(self, validated_data):
+        user_data = validated_data.pop('user')
+        if not user_data:
+            raise serializers.ValidationError({"user": "User data is required to create a supplier."})
+        
+        user_serializer = UserSerializer(data=user_data)
+        user_serializer.is_valid(raise_exception=True)
+        user = user_serializer.save()
+        
+        supplier = Supplier.objects.create(user=user, **validated_data)
+        return supplier
+
+    def update(self, instance, validated_data):
+        user_data = validated_data.pop('user', None)
+        if user_data:
+            user = instance.user
+            user_serializer = UserSerializer(instance=user, data=user_data, partial=True)
+            user_serializer.is_valid(raise_exception=True)
+            user_serializer.save()
+
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
