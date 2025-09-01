@@ -25,7 +25,7 @@ class PaymentMaterialDetails(models.Model):
     note = models.TextField() 
     bill_image = models.ImageField(upload_to='bills/', blank=True, null=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Unpaid')
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.material_name} for {self.supplier.name}"
@@ -36,7 +36,7 @@ class PaymentTransaction(models.Model):
     paid_by_company = models.DecimalField(max_digits=10, decimal_places=2)
     note = models.TextField(blank=True)
     receipt_image = models.ImageField(upload_to='receipts/', blank=True, null=True)
-    paid_on = models.DateTimeField(auto_now_add=True)
+    paid_on = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Payment of {self.paid_by_company} for {self.payment_detail.material_name}"
