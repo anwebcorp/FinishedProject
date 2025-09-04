@@ -45,7 +45,7 @@ INSTALLED_APPS = [
     'suppliers',
     'rest_framework',
     'rest_framework_simplejwt',
-    'accounts',
+    'projectsss',
 
 ]
 

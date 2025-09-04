@@ -12,7 +12,7 @@ urlpatterns = [
     path('api/' , include('attendance.urls')),
     path('api/', include('attendance.urls')),
     path('api/' , include('suppliers.urls')),
-    path('api/', include('accounts.urls')),
+    path('api/', include('projectsss.urls')),
 
 ] 
 if settings.DEBUG:
