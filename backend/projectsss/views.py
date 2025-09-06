@@ -1,5 +1,5 @@
 from rest_framework import generics, permissions
-from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Staff, Bill
+from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Staff, Bill , FinancialStatus
 from .serializers import (
     ProjectSerializer,
     HeadSerializer,
@@ -8,8 +8,12 @@ from .serializers import (
     CategorySerializer,
     SubCategorySerializer,
     StaffSerializer,
-    BillSerializer
+    BillSerializer,
+    FinancialStatusSerializer
 )
+from django.db.models import Sum
+
+
 
 # Custom permission for admin-only creation
 class IsAdminOrReadOnly(permissions.BasePermission):
@@ -127,3 +131,57 @@ class BillCreateView(generics.ListCreateAPIView):
         staff_instance = Staff.objects.get(id=staff_id)
         # auto-fill purchased_by
         serializer.save(staff=staff_instance, purchased_by=staff_instance.name)
+
+
+
+
+class FinancialStatusListCreateView(generics.ListCreateAPIView):
+    serializer_class = FinancialStatusSerializer
+    permission_classes = [permissions.IsAdminUser] 
+
+    def get_queryset(self):
+        return FinancialStatus.objects.filter(head_id=self.kwargs["head_id"])
+
+    def perform_create(self, serializer):
+        head_id = self.kwargs["head_id"]
+        serializer.save(head_id=head_id)
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        totals = self.calculate_totals()
+        response.data = {
+            "payments": response.data,
+            **totals
+        }
+        return response
+
+    def create(self, request, *args, **kwargs):
+        response = super().create(request, *args, **kwargs)
+        totals = self.calculate_totals()
+        response.data = {
+            "payment": response.data,
+            **totals
+        }
+        return response
+
+    def calculate_totals(self):
+        head_id = self.kwargs["head_id"]
+
+        total_received = FinancialStatus.objects.filter(head_id=head_id).aggregate(
+            total=Sum("amount")
+        )["total"] or 0
+
+        total_expenses = Bill.objects.filter(
+            staff__subcategory__category__month__daily_expense__head_id=head_id
+        ).aggregate(
+            total=Sum("amount")
+        )["total"] or 0
+
+        balance = total_received - total_expenses
+
+        return {
+            "total_received": total_received,
+            "total_expenses": total_expenses,
+            "balance": balance
+        }
+

@@ -1,6 +1,6 @@
 # serializers.py
 from rest_framework import serializers
-from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Staff, Bill
+from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Staff, Bill , FinancialStatus
 from django.utils import timezone
 from django.db.models import Sum
 
@@ -103,7 +103,7 @@ class HeadSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Head
-        fields = ['id', 'name', 'months']
+        fields = ['id', 'name', 'type', 'months']
 
 
 class ProjectSerializer(serializers.ModelSerializer):
@@ -112,3 +112,10 @@ class ProjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Project
         fields = ['id', 'name', 'heads']
+
+
+
+class FinancialStatusSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FinancialStatus
+        fields = ['id', 'name', 'date', 'amount', 'source']

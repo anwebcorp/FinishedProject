@@ -1,6 +1,6 @@
 from django.db import models
 from django.utils import timezone
-
+from django.db.models import Q
 
 class Project(models.Model):
     name = models.CharField(max_length=200)
@@ -13,8 +13,18 @@ class Head(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="heads")
     name = models.CharField(max_length=200)
 
+    type = models.CharField(
+        max_length=50,
+        choices=[
+            ("daily_expense", "Daily Expense"),
+            ("supplier", "Supplier"),
+            ("finance", "Financial Status"),
+        ],
+        default="daily_expense"
+    )
+
     def __str__(self):
-        return f"{self.name} ({self.project.name})"
+        return f"{self.name} ({self.type})"
 
 
 class DailyExpense(models.Model):
@@ -90,8 +100,36 @@ class Bill(models.Model):
     bill_image = models.ImageField(upload_to='bills/' , null=True , blank=True)
 
     class Meta:
-        unique_together = ('voucher_no', 'date')  # voucher unique per year can be enforced in serializer
+        constraints = [
+            models.UniqueConstraint(
+                fields=['voucher_no'],
+                condition=Q(date__year=timezone.now().year),  # voucher unique per year
+                name='unique_voucher_per_year'
+            )
+        ]
 
     def __str__(self):
-        return f"{self.voucher_no} - {self.staff.name}"
+        return f"Voucher {self.voucher_no} - {self.date}"
     
+
+
+
+class FinancialStatus(models.Model):
+    head = models.ForeignKey(
+        Head, 
+        on_delete=models.CASCADE, 
+        related_name="financial_status"
+    )
+    name = models.CharField(max_length=255)  # jisne payment di
+    date = models.DateField()
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+
+    PAYMENT_SOURCE_CHOICES = [
+        ("owner", "Owner"),
+        ("partner", "Partner"),
+        ("department", "Department"),
+    ]
+    source = models.CharField(max_length=20, choices=PAYMENT_SOURCE_CHOICES)
+
+    def __str__(self):
+        return f"{self.name} - {self.amount} ({self.source})"

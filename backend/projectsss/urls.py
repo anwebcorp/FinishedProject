@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import ProjectListCreateView, HeadListCreateView , DailyExpenseListCreateView , MonthlyExpenseListCreateView , CategoryListCreateView , SubCategoryListCreateView , StaffListCreateView , BillCreateView
+from .views import ProjectListCreateView, HeadListCreateView , DailyExpenseListCreateView , MonthlyExpenseListCreateView , CategoryListCreateView , SubCategoryListCreateView , StaffListCreateView , BillCreateView , FinancialStatusListCreateView
 
 urlpatterns = [
     path('projects/', ProjectListCreateView.as_view(), name='project-list-create'),
@@ -21,4 +21,11 @@ urlpatterns = [
     path('projects/<int:project_id>/heads/<int:head_id>/expenses/<int:daily_expense_id>/months/<int:month_id>/categories/<int:category_id>/subcategories/<int:subcategory_id>/staff/',StaffListCreateView.as_view(), name='staff-list-create'
     ),
     path('staff/<int:staff_id>/bills/', BillCreateView.as_view(), name='staff-bills'),
+   
+    #Financial status
+    path(
+    'projects/<int:project_id>/heads/<int:head_id>/financial-status/',
+    FinancialStatusListCreateView.as_view(),
+    name='financial-status'
+),
 ]
