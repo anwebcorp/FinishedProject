@@ -2,6 +2,7 @@ from django.db import models
 from django.utils import timezone
 from django.db.models import Q
 
+
 class Project(models.Model):
     name = models.CharField(max_length=200)
 
@@ -47,9 +48,6 @@ class MonthlyExpense(models.Model):
         return self.title
     
 
-#main heads from here
-
-
 
 class Category(models.Model):
     month = models.ForeignKey(
@@ -76,20 +74,13 @@ class SubCategory(models.Model):
         return self.title
 
 
-class Staff(models.Model):
-    subcategory = models.ForeignKey(
-        'SubCategory',
-        on_delete=models.CASCADE,
-        related_name='staff_members'   
-    )
-    name = models.CharField(max_length=255)  
-
-    def __str__(self):
-        return self.name
+# Staff model hata diya
 
 
 class Bill(models.Model):
-    staff = models.ForeignKey(Staff, on_delete=models.CASCADE, related_name='bills')
+    subcategory = models.ForeignKey(
+        SubCategory, on_delete=models.CASCADE, related_name='bills' , null=True , blank=True
+    )
     voucher_no = models.CharField(max_length=50)
     date = models.DateField(default=timezone.now)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
@@ -110,8 +101,6 @@ class Bill(models.Model):
 
     def __str__(self):
         return f"Voucher {self.voucher_no} - {self.date}"
-    
-
 
 
 class FinancialStatus(models.Model):

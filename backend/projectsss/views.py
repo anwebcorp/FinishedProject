@@ -1,5 +1,5 @@
-from rest_framework import generics, permissions
-from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Staff, Bill , FinancialStatus
+from rest_framework import generics, permissions, filters
+from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Bill, FinancialStatus
 from .serializers import (
     ProjectSerializer,
     HeadSerializer,
@@ -7,19 +7,14 @@ from .serializers import (
     MonthlyExpenseSerializer,
     CategorySerializer,
     SubCategorySerializer,
-    StaffSerializer,
     BillSerializer,
     FinancialStatusSerializer
 )
 from django.db.models import Sum
 
 
-
 # Custom permission for admin-only creation
 class IsAdminOrReadOnly(permissions.BasePermission):
-    """
-    Only admin users can create/update/delete, others can read.
-    """
     def has_permission(self, request, view):
         if request.method in permissions.SAFE_METHODS:
             return True
@@ -103,41 +98,40 @@ class SubCategoryListCreateView(generics.ListCreateAPIView):
         serializer.save(category_id=category_id)
 
 
-# Staff
-class StaffListCreateView(generics.ListCreateAPIView):
-    serializer_class = StaffSerializer
-    permission_classes = [permissions.IsAdminUser]
-
-    def get_queryset(self):
-        subcategory_id = self.kwargs['subcategory_id']
-        return Staff.objects.filter(subcategory_id=subcategory_id)  # correct field
-
-    def perform_create(self, serializer):
-        subcategory_id = self.kwargs['subcategory_id']
-        serializer.save(subcategory_id=subcategory_id)  # correct field
-
-
 # Bill (admin-only creation)
 class BillCreateView(generics.ListCreateAPIView):
     serializer_class = BillSerializer
-    permission_classes = [IsAdminOrReadOnly]  # only admin can create/update/delete
+    permission_classes = [IsAdminOrReadOnly]
 
     def get_queryset(self):
-        staff_id = self.kwargs['staff_id']
-        return Bill.objects.filter(staff_id=staff_id)
+        subcategory_id = self.kwargs['subcategory_id']
+        return Bill.objects.filter(subcategory_id=subcategory_id)
 
     def perform_create(self, serializer):
-        staff_id = self.kwargs['staff_id']
-        staff_instance = Staff.objects.get(id=staff_id)
-        # auto-fill purchased_by
-        serializer.save(staff=staff_instance, purchased_by=staff_instance.name)
+        subcategory_id = self.kwargs['subcategory_id']
+        serializer.save(subcategory_id=subcategory_id)
 
 
+# Bill Search
+class BillSearchView(generics.ListAPIView):
+    serializer_class = BillSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['voucher_no']
+
+    def get_queryset(self):
+        project_id = self.kwargs['project_id']
+        return (
+            Bill.objects.filter(
+                subcategory__category__month__daily_expense__head__project_id=project_id
+            ).order_by("voucher_no")
+        )
 
 
+# Financial Status
 class FinancialStatusListCreateView(generics.ListCreateAPIView):
     serializer_class = FinancialStatusSerializer
-    permission_classes = [permissions.IsAdminUser] 
+    permission_classes = [permissions.IsAdminUser]
 
     def get_queryset(self):
         return FinancialStatus.objects.filter(head_id=self.kwargs["head_id"])
@@ -149,19 +143,13 @@ class FinancialStatusListCreateView(generics.ListCreateAPIView):
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
         totals = self.calculate_totals()
-        response.data = {
-            "payments": response.data,
-            **totals
-        }
+        response.data = {"payments": response.data, **totals}
         return response
 
     def create(self, request, *args, **kwargs):
         response = super().create(request, *args, **kwargs)
         totals = self.calculate_totals()
-        response.data = {
-            "payment": response.data,
-            **totals
-        }
+        response.data = {"payment": response.data, **totals}
         return response
 
     def calculate_totals(self):
@@ -172,16 +160,13 @@ class FinancialStatusListCreateView(generics.ListCreateAPIView):
         )["total"] or 0
 
         total_expenses = Bill.objects.filter(
-            staff__subcategory__category__month__daily_expense__head_id=head_id
-        ).aggregate(
-            total=Sum("amount")
-        )["total"] or 0
+            subcategory__category__month__daily_expense__head_id=head_id
+        ).aggregate(total=Sum("amount"))["total"] or 0
 
         balance = total_received - total_expenses
 
         return {
             "total_received": total_received,
             "total_expenses": total_expenses,
-            "balance": balance
+            "balance": balance,
         }
-

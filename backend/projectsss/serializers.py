@@ -1,6 +1,5 @@
-# serializers.py
 from rest_framework import serializers
-from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Staff, Bill , FinancialStatus
+from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Bill, FinancialStatus
 from django.utils import timezone
 from django.db.models import Sum
 
@@ -17,33 +16,21 @@ class BillSerializer(serializers.ModelSerializer):
         return value
 
 
-class StaffSerializer(serializers.ModelSerializer):
-    total_amount = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Staff
-        fields = ['id', 'name', 'total_amount']
-
-    def get_total_amount(self, obj):
-        total = obj.bills.aggregate(total=Sum('amount'))['total'] or 0
-        return total
-
-
 class SubCategorySerializer(serializers.ModelSerializer):
     total_amount = serializers.SerializerMethodField()
-    staff = StaffSerializer(many=True, read_only=True, source='staff_members')  # <- correct related_name
+    bills = BillSerializer(many=True, read_only=True)  # direct bills
 
     class Meta:
         model = SubCategory
-        fields = ['id', 'title', 'total_amount', 'staff']
+        fields = ['id', 'title', 'total_amount', 'bills']
 
     def get_total_amount(self, obj):
-        return sum([s.bills.aggregate(total=Sum('amount'))['total'] or 0 for s in obj.staff_members.all()])
+        return obj.bills.aggregate(total=Sum('amount'))['total'] or 0
 
 
 class CategorySerializer(serializers.ModelSerializer):
     total_amount = serializers.SerializerMethodField()
-    subcategories = SubCategorySerializer(many=True, read_only=True)  # remove source
+    subcategories = SubCategorySerializer(many=True, read_only=True)
 
     class Meta:
         model = Category
@@ -51,7 +38,7 @@ class CategorySerializer(serializers.ModelSerializer):
 
     def get_total_amount(self, obj):
         return sum([
-            sum([s.bills.aggregate(total=Sum('amount'))['total'] or 0 for s in sub.staff_members.all()])
+            sub.bills.aggregate(total=Sum('amount'))['total'] or 0
             for sub in obj.subcategories.all()
         ])
 
@@ -65,12 +52,8 @@ class MonthlyExpenseSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'total_amount', 'categories']
 
     def get_total_amount(self, obj):
-        # sum directly from categories → subcategories → staff → bills
         return sum([
-            sum([
-                sum([s.bills.aggregate(total=Sum('amount'))['total'] or 0 for s in sub.staff_members.all()])
-                for sub in cat.subcategories.all()
-            ])
+            sum([sub.bills.aggregate(total=Sum('amount'))['total'] or 0 for sub in cat.subcategories.all()])
             for cat in obj.categories.all()
         ])
 
@@ -84,18 +67,13 @@ class DailyExpenseSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'total_amount', 'months']
 
     def get_total_amount(self, obj):
-        # sum directly from months → categories → subcategories → staff → bills
         return sum([
             sum([
-                sum([
-                    sum([s.bills.aggregate(total=Sum('amount'))['total'] or 0 for s in sub.staff_members.all()])
-                    for sub in cat.subcategories.all()
-                ])
+                sum([sub.bills.aggregate(total=Sum('amount'))['total'] or 0 for sub in cat.subcategories.all()])
                 for cat in month.categories.all()
             ])
             for month in obj.months.all()
         ])
-
 
 
 class HeadSerializer(serializers.ModelSerializer):
@@ -112,7 +90,6 @@ class ProjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Project
         fields = ['id', 'name', 'heads']
-
 
 
 class FinancialStatusSerializer(serializers.ModelSerializer):
