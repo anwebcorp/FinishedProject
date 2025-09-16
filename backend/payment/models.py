@@ -5,7 +5,7 @@ from profilepage.models import Profile
 
 
 class PaymentMonth(models.Model):
-    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='payment_months')
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='payment_months' , null=True , blank=True)
     month = models.CharField(max_length=50)
     basic_salary = models.DecimalField(max_digits=10, decimal_places=2)
 
@@ -15,7 +15,7 @@ class PaymentMonth(models.Model):
         ('Unpaid', 'Unpaid')
     )
 
-    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='salary_slips')
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='salary_slips' , null=True , blank=True)
     month = models.CharField(max_length=50)
     basic_salary = models.PositiveIntegerField(default=0)
 

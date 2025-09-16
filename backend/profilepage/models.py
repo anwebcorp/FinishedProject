@@ -12,7 +12,7 @@ def validate_cnic(value):
 
 class Profile(models.Model):
     # Yeh aapka Employee ka model hai
-    user = models.OneToOneField(User , on_delete=models.CASCADE, related_name='employee_profile')
+    user = models.OneToOneField(User , on_delete=models.CASCADE, related_name='employee_profile' , null=True , blank=True)
     name = models.CharField(max_length=250)
     cnic = models.CharField(max_length=13 , validators=[validate_cnic])
     phone_number = models.CharField(max_length=15) # CharField ko max_length ki zaroorat hoti hai
@@ -27,7 +27,7 @@ class Profile(models.Model):
     
 
 class EmployeeDocument(models.Model):
-    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='documents')
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='documents' , null=True , blank=True)
     document_image = models.ImageField(upload_to='employee_documents/')
     caption = models.CharField(max_length=255, blank=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
@@ -38,7 +38,7 @@ class EmployeeDocument(models.Model):
 
 # Naya Supplier model aapke Profile model jaisa
 class Supplier(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='supplier_profile')
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='supplier_profile' , null=True , blank=True)
     name = models.CharField(max_length=250)
     cnic = models.CharField(max_length=13 , validators=[validate_cnic], unique=True)
     contact_number = models.CharField(max_length=15)

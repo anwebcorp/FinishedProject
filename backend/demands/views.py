@@ -5,12 +5,14 @@ from django.utils import timezone
 from .models import GenerateDemand
 from .serializers import DemandSerializer
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.views import APIView
+from django.contrib.auth.models import User
 
 # Users for each role
-GENERATORS = ["fiazstores123"]
-RECOMMENDERS = ["danial@512"]
-APPROVERS = ["GRasool799"]
-FINANCE = ["fahad_ali90"]
+GENERATORS = ["generator"]
+RECOMMENDERS = ["recommender"]
+APPROVERS = ["approver"]
+FINANCE = ["finance"]
 
 # 1. Create Demand
 class DemandCreateView(generics.CreateAPIView):
@@ -31,54 +33,47 @@ class InboxListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        user = self.request.user.username
+        user = self.request.user
 
-        if user in GENERATORS:
-            return GenerateDemand.objects.filter(created_by=self.request.user)
+        # Generator sees only their own demands
+        if user.username in GENERATORS:
+            return GenerateDemand.objects.filter(created_by=user)
 
-        elif user in RECOMMENDERS:
-            return GenerateDemand.objects.filter(status="generated")
+        # Allow recommenders, approvers, finance, and superusers to see all demands
+        # This provides a complete history view for management and admin roles.
+        elif user.username in RECOMMENDERS or user.username in APPROVERS or user.username in FINANCE or user.is_superuser:
+            return GenerateDemand.objects.all()
+        
+        return GenerateDemand.objects.none()
 
-        elif user in APPROVERS:
-            return GenerateDemand.objects.filter(status="recommended")
-
-        elif user in FINANCE:
-            return GenerateDemand.objects.filter(status="approved")
-
-        else:
-            return GenerateDemand.objects.none()
-
-
-# 3. Update Status / Actions
-class DemandUpdateStatusView(generics.UpdateAPIView):
-    queryset = GenerateDemand.objects.all()
-    serializer_class = DemandSerializer
+# 3. Update Status / Actions (Fixed for POST method)
+class DemandUpdateStatusView(APIView):
     permission_classes = [IsAuthenticated]
-
-    def update(self, request, *args, **kwargs):
-        demand = self.get_object()
+    
+    def post(self, request, *args, **kwargs):
+        id = request.data.get('id')
         new_status = request.data.get("status")
         reason = request.data.get("reason", "")
-        user = request.user.username
         current_user = request.user
-
-        # Generator cannot update once created
-        if user in GENERATORS:
-            return Response({"error": "Generator cannot update demand."}, status=403)
+        user = current_user.username
+        try:
+            demand = GenerateDemand.objects.get(id=id)
+        except GenerateDemand.DoesNotExist:
+            return Response({"error": "Demand not found."}, status=status.HTTP_404_NOT_FOUND)
 
         # Recommender actions
         if demand.status == "generated" and new_status == "recommended":
             if user not in RECOMMENDERS:
-                return Response({"error": "Only recommender can recommend."}, status=403)
+                return Response({"error": "Only recommender can recommend."}, status=status.HTTP_403_FORBIDDEN)
             demand.status = "recommended"
             demand.recommended_at = timezone.now()
             demand.recommended_by = current_user
 
         elif demand.status == "generated" and new_status == "rejected":
             if user not in RECOMMENDERS:
-                return Response({"error": "Only recommender can reject."}, status=403)
+                return Response({"error": "Only recommender can reject."}, status=status.HTTP_403_FORBIDDEN)
             if not reason:
-                return Response({"error": "Reason required for rejection."}, status=400)
+                return Response({"error": "Reason required for rejection."}, status=status.HTTP_400_BAD_REQUEST)
             demand.status = "rejected"
             demand.reason = reason
             demand.rejected_at = timezone.now()
@@ -87,16 +82,16 @@ class DemandUpdateStatusView(generics.UpdateAPIView):
         # Approver actions
         elif demand.status == "recommended" and new_status == "approved":
             if user not in APPROVERS:
-                return Response({"error": "Only approver can approve."}, status=403)
+                return Response({"error": "Only approver can approve."}, status=status.HTTP_403_FORBIDDEN)
             demand.status = "approved"
             demand.approved_at = timezone.now()
             demand.approved_by = current_user
 
         elif demand.status == "recommended" and new_status == "rejected":
             if user not in APPROVERS:
-                return Response({"error": "Only approver can reject."}, status=403)
+                return Response({"error": "Only approver can reject."}, status=status.HTTP_403_FORBIDDEN)
             if not reason:
-                return Response({"error": "Reason required for rejection."}, status=400)
+                return Response({"error": "Reason required for rejection."}, status=status.HTTP_400_BAD_REQUEST)
             demand.status = "rejected"
             demand.reason = reason
             demand.rejected_at = timezone.now()
@@ -105,14 +100,14 @@ class DemandUpdateStatusView(generics.UpdateAPIView):
         # Finance actions
         elif demand.status == "approved" and new_status == "payment_released":
             if user not in FINANCE:
-                return Response({"error": "Only finance can release payment."}, status=403)
+                return Response({"error": "Only finance can release payment."}, status=status.HTTP_403_FORBIDDEN)
             demand.status = "payment_released"
             demand.payment_released_at = timezone.now()
             demand.payment_released_by = current_user
 
         else:
-            return Response({"error": "Invalid action for your role."}, status=400)
+            return Response({"error": "Invalid action for your role."}, status=status.HTTP_400_BAD_REQUEST)
 
         demand.save()
-        serializer = self.get_serializer(demand)
-        return Response(serializer.data)
+        serializer = DemandSerializer(demand)
+        return Response(serializer.data, status=status.HTTP_200_OK)

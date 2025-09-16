@@ -10,7 +10,7 @@ class DemandSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GenerateDemand
-        fields = "__all__"
+        fields = '__all__'
         read_only_fields = [
             "created_by",
             "created_at",
@@ -37,4 +37,4 @@ class DemandSerializer(serializers.ModelSerializer):
         return obj.payment_released_by.username if obj.payment_released_by else None
 
     def get_rejected_by_username(self, obj):
-        return obj.rejected_by.username if obj.rejected_by else None
+       return obj.rejected_by.username if obj.rejected_by else None

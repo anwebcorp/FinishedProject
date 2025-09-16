@@ -8,7 +8,7 @@ class MonthlyAttendanceSheet(models.Model):
         ('Saved', 'Saved'),
     ]
 
-    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='monthly_attendance_sheets')
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='monthly_attendance_sheets' , null=True , blank=True)
     month = models.CharField(max_length=20)  # Example: "July"
     year = models.PositiveIntegerField()     # Example: 2025
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='Draft')
@@ -28,7 +28,7 @@ class DailyAttendanceEntry(models.Model):
         ('Leave', 'Leave'),
     ]
 
-    sheet = models.ForeignKey(MonthlyAttendanceSheet, on_delete=models.CASCADE, related_name='entries')
+    sheet = models.ForeignKey(MonthlyAttendanceSheet, on_delete=models.CASCADE, related_name='entries' , null=True , blank=True)
     date = models.DateField()
     day = models.CharField(max_length=20, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES)

@@ -11,7 +11,7 @@ class Project(models.Model):
 
 
 class Head(models.Model):
-    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="heads")
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="heads" , null=True , blank=True)
     name = models.CharField(max_length=200)
 
     type = models.CharField(
@@ -29,7 +29,7 @@ class Head(models.Model):
 
 
 class DailyExpense(models.Model):
-    head = models.ForeignKey(Head, on_delete=models.CASCADE, related_name="daily_expenses")
+    head = models.ForeignKey(Head, on_delete=models.CASCADE, related_name="daily_expenses" , null=True , blank=True)
     title = models.CharField(max_length=255)
 
     def __str__(self):
@@ -40,7 +40,7 @@ class MonthlyExpense(models.Model):
     daily_expense = models.ForeignKey(
         'DailyExpense', 
         on_delete=models.CASCADE, 
-        related_name='months'
+        related_name='months' , null=True , blank=True
     )
     title = models.CharField(max_length=255)
 
@@ -53,7 +53,7 @@ class Category(models.Model):
     month = models.ForeignKey(
         'MonthlyExpense', 
         on_delete=models.CASCADE, 
-        related_name='categories'
+        related_name='categories' , null=True , blank=True
     )
     title = models.CharField(max_length=255)
 
@@ -66,7 +66,7 @@ class SubCategory(models.Model):
     category = models.ForeignKey(
         'Category', 
         on_delete=models.CASCADE, 
-        related_name='subcategories'
+        related_name='subcategories' , null=True , blank=True
     )
     title = models.CharField(max_length=255)
 
@@ -107,7 +107,7 @@ class FinancialStatus(models.Model):
     head = models.ForeignKey(
         Head, 
         on_delete=models.CASCADE, 
-        related_name="financial_status"
+        related_name="financial_status" , null=True , blank=True
     )
     name = models.CharField(max_length=255)  # jisne payment di
     date = models.DateField()
