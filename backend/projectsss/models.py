@@ -74,33 +74,39 @@ class SubCategory(models.Model):
         return self.title
 
 
-# Staff model hata diya
-
-
+#Staff model hata diya
 class Bill(models.Model):
-    subcategory = models.ForeignKey(
-        SubCategory, on_delete=models.CASCADE, related_name='bills' , null=True , blank=True
+    month = models.ForeignKey(
+        MonthlyExpense, on_delete=models.CASCADE, related_name="month_bills", null=True, blank=True
     )
+    category = models.ForeignKey(
+        Category, on_delete=models.CASCADE, related_name="catagory_bills", null=True, blank=True
+    )
+    subcategory = models.ForeignKey(
+        SubCategory, on_delete=models.CASCADE, related_name="sub_bills", null=True, blank=True
+    )
+
     voucher_no = models.CharField(max_length=50)
     date = models.DateField(default=timezone.now)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     expense_type = models.CharField(max_length=255)
-    purchased_by = models.CharField(max_length=255)
+    purchased_by = models.CharField(max_length=1000)
     paid_at = models.CharField(max_length=255)
     approved_by = models.CharField(max_length=255)
-    bill_image = models.ImageField(upload_to='bills/' , null=True , blank=True)
+    bill_image = models.ImageField(upload_to="bills/", null=True, blank=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=['voucher_no'],
-                condition=Q(date__year=timezone.now().year),  # voucher unique per year
-                name='unique_voucher_per_year'
+                fields=["voucher_no"],
+                condition=Q(date__year=timezone.now().year),
+                name="unique_voucher_per_year"
             )
         ]
 
     def __str__(self):
         return f"Voucher {self.voucher_no} - {self.date}"
+
 
 
 class FinancialStatus(models.Model):
@@ -122,3 +128,40 @@ class FinancialStatus(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.amount} ({self.source})"
+
+
+
+class Supplier(models.Model):
+    head = models.ForeignKey("Head", on_delete=models.CASCADE, related_name="suppliers")
+    name = models.CharField(max_length=200)
+
+    def __str__(self):
+        return self.name
+
+
+# Company → Supplier Payment
+class SupplierPayment(models.Model):
+    supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name="payments")
+    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="supplier_payments")
+    voucher_no = models.CharField(max_length=100)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateField()
+    description = models.TextField(blank=True, null=True)
+    bill_image = models.ImageField(upload_to="supplier_payments/", blank=True, null=True)
+
+    def __str__(self):
+        return f"Payment {self.voucher_no} - {self.supplier.name}"
+
+
+# Supplier → Company Bill
+class SupplierBill(models.Model):
+    supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name="bills")
+    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="supplier_bills")
+    bill_no = models.CharField(max_length=100)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateField()
+    description = models.TextField(blank=True, null=True)
+    bill_image = models.ImageField(upload_to="supplier_bills/", blank=True, null=True)
+
+    def __str__(self):
+        return f"Bill {self.bill_no} - {self.supplier.name}"

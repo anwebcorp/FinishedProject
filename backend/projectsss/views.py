@@ -1,5 +1,5 @@
 from rest_framework import generics, permissions, filters
-from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Bill, FinancialStatus
+from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Bill, FinancialStatus , Supplier, SupplierPayment, SupplierBill
 from .serializers import (
     ProjectSerializer,
     HeadSerializer,
@@ -8,7 +8,8 @@ from .serializers import (
     CategorySerializer,
     SubCategorySerializer,
     BillSerializer,
-    FinancialStatusSerializer
+    FinancialStatusSerializer,
+    SupplierSerializer, SupplierPaymentSerializer, SupplierBillSerializer
 )
 from django.db.models import Sum
 
@@ -99,17 +100,26 @@ class SubCategoryListCreateView(generics.ListCreateAPIView):
 
 
 # Bill (admin-only creation)
+# Bill (admin-only creation)
 class BillCreateView(generics.ListCreateAPIView):
     serializer_class = BillSerializer
     permission_classes = [IsAdminOrReadOnly]
 
     def get_queryset(self):
-        subcategory_id = self.kwargs['subcategory_id']
-        return Bill.objects.filter(subcategory_id=subcategory_id)
+        month_id = self.kwargs["month_id"]
+        return Bill.objects.filter(month_id=month_id).order_by("-date")
 
     def perform_create(self, serializer):
-        subcategory_id = self.kwargs['subcategory_id']
-        serializer.save(subcategory_id=subcategory_id)
+        month_id = self.kwargs["month_id"]
+        category_id = self.request.data.get("category")   # dropdown se aayega
+        subcategory_id = self.request.data.get("subcategory")  # dropdown se aayega
+
+        serializer.save(
+            month_id=month_id,
+            category_id=category_id,
+            subcategory_id=subcategory_id
+        )
+
 
 
 # Bill Search
@@ -170,3 +180,42 @@ class FinancialStatusListCreateView(generics.ListCreateAPIView):
             "total_expenses": total_expenses,
             "balance": balance,
         }
+
+
+
+class SupplierListCreateView(generics.ListCreateAPIView):
+    serializer_class = SupplierSerializer
+
+    def get_queryset(self):
+        head_id = self.kwargs["head_id"]
+        return Supplier.objects.filter(head_id=head_id)
+
+    def perform_create(self, serializer):
+        head_id = self.kwargs["head_id"]
+        serializer.save(head_id=head_id)
+
+
+# Supplier Payments (Company → Supplier)
+class SupplierPaymentListCreateView(generics.ListCreateAPIView):
+    serializer_class = SupplierPaymentSerializer
+
+    def get_queryset(self):
+        supplier_id = self.kwargs["supplier_id"]
+        return SupplierPayment.objects.filter(supplier_id=supplier_id)
+
+    def perform_create(self, serializer):
+        supplier_id = self.kwargs["supplier_id"]
+        serializer.save(supplier_id=supplier_id)
+
+
+# Supplier Bills (Supplier → Company)
+class SupplierBillListCreateView(generics.ListCreateAPIView):
+    serializer_class = SupplierBillSerializer
+
+    def get_queryset(self):
+        supplier_id = self.kwargs["supplier_id"]
+        return SupplierBill.objects.filter(supplier_id=supplier_id)
+
+    def perform_create(self, serializer):
+        supplier_id = self.kwargs["supplier_id"]
+        serializer.save(supplier_id=supplier_id)

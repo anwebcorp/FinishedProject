@@ -1,10 +1,27 @@
 from rest_framework import serializers
-from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Bill, FinancialStatus
+from .models import Project, Head, DailyExpense, MonthlyExpense, Category, SubCategory, Bill, FinancialStatus, Supplier, SupplierPayment, SupplierBill
 from django.utils import timezone
 from django.db.models import Sum
 
 
 class BillSerializer(serializers.ModelSerializer):
+    # Dropdown ke liye IDs accept karenge
+    month_id = serializers.PrimaryKeyRelatedField(
+        queryset=MonthlyExpense.objects.all(),
+        source="month",
+        write_only=True
+    )
+    category_id = serializers.PrimaryKeyRelatedField(
+        queryset=Category.objects.all(),
+        source="category",
+        write_only=True
+    )
+    subcategory_id = serializers.PrimaryKeyRelatedField(
+        queryset=SubCategory.objects.all(),
+        source="subcategory",
+        write_only=True
+    )
+
     class Meta:
         model = Bill
         fields = '__all__'
@@ -14,6 +31,7 @@ class BillSerializer(serializers.ModelSerializer):
         if Bill.objects.filter(voucher_no=value, date__year=current_year).exists():
             raise serializers.ValidationError("Voucher number already exists for this year.")
         return value
+
 
 
 class SubCategorySerializer(serializers.ModelSerializer):
@@ -37,10 +55,8 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'total_amount', 'subcategories']
 
     def get_total_amount(self, obj):
-        return sum([
-            sub.bills.aggregate(total=Sum('amount'))['total'] or 0
-            for sub in obj.subcategories.all()
-        ])
+        return Bill.objects.filter(subcategory__category=obj).aggregate(total=Sum("amount"))["total"] or 0
+
 
 
 class MonthlyExpenseSerializer(serializers.ModelSerializer):
@@ -96,3 +112,51 @@ class FinancialStatusSerializer(serializers.ModelSerializer):
     class Meta:
         model = FinancialStatus
         fields = ['id', 'name', 'date', 'amount', 'source']
+
+
+class SupplierSerializer(serializers.ModelSerializer):
+    total_paid = serializers.SerializerMethodField()
+    total_received = serializers.SerializerMethodField()
+    balance = serializers.SerializerMethodField()
+    balance_status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Supplier
+        fields = ["id", "name", "head", "total_paid", "total_received", "balance", "balance_status"]
+
+    def get_total_paid(self, obj):
+        return obj.payments.aggregate(total=Sum("amount"))["total"] or 0
+
+    def get_total_received(self, obj):
+        return obj.bills.aggregate(total=Sum("amount"))["total"] or 0
+
+    def get_balance(self, obj):
+        paid = self.get_total_paid(obj)
+        received = self.get_total_received(obj)
+        return paid - received
+
+    def get_balance_status(self, obj):
+        balance = self.get_balance(obj)
+        if balance > 0:
+            return "The supplier has to pay the company."
+        elif balance < 0:
+            return "The company has to pay the supplier."
+        return "Settled"
+
+
+class SupplierPaymentSerializer(serializers.ModelSerializer):
+    supplier_name = serializers.CharField(source="supplier.name", read_only=True)
+    project_name = serializers.CharField(source="project.name", read_only=True)
+
+    class Meta:
+        model = SupplierPayment
+        fields = ["id", "voucher_no", "supplier", "supplier_name", "project", "project_name", "amount", "date", "description", "bill_image"]
+
+
+class SupplierBillSerializer(serializers.ModelSerializer):
+    supplier_name = serializers.CharField(source="supplier.name", read_only=True)
+    project_name = serializers.CharField(source="project.name", read_only=True)
+
+    class Meta:
+        model = SupplierBill
+        fields = ["id", "bill_no", "supplier", "supplier_name", "project", "project_name", "amount", "date", "description", "bill_image"]        

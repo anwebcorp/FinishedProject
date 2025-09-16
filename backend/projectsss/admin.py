@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     Project, Head, DailyExpense, MonthlyExpense, 
-    Category, SubCategory, Bill, FinancialStatus
+    Category, SubCategory, Bill, FinancialStatus , Supplier, SupplierPayment, SupplierBill
 )
 
 
@@ -57,3 +57,27 @@ class FinancialStatusAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "amount", "source", "date", "head")
     list_filter = ("source", "date")
     search_fields = ("name",)
+
+
+
+@admin.register(Supplier)
+class SupplierAdmin(admin.ModelAdmin):
+    list_display = ("id", "name", "head")   # supplier list me show
+    search_fields = ("name",)
+    list_filter = ("head",)
+
+
+@admin.register(SupplierPayment)
+class SupplierPaymentAdmin(admin.ModelAdmin):
+    list_display = ("id", "voucher_no", "supplier", "project", "amount", "date")
+    search_fields = ("voucher_no", "supplier__name", "project__name")
+    list_filter = ("project", "supplier")
+    ordering = ("-date",)
+
+
+@admin.register(SupplierBill)
+class SupplierBillAdmin(admin.ModelAdmin):
+    list_display = ("id", "bill_no", "supplier", "project", "amount", "date")
+    search_fields = ("bill_no", "supplier__name", "project__name")
+    list_filter = ("project", "supplier")
+    ordering = ("-date",)    
