@@ -46,10 +46,10 @@ class SubCategoryAdmin(admin.ModelAdmin):
 class BillAdmin(admin.ModelAdmin):
     list_display = (
         "id", "voucher_no", "subcategory", "date", "amount",
-        "expense_type", "purchased_by", "approved_by"
+         "description", "approved_by"
     )
-    list_filter = ("date", "expense_type", "subcategory")
-    search_fields = ("voucher_no", "purchased_by", "approved_by")
+    list_filter = ("date" , "subcategory")
+    search_fields = ("voucher_no", "description", "approved_by")
 
 
 @admin.register(FinancialStatus)

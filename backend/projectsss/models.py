@@ -77,21 +77,19 @@ class SubCategory(models.Model):
 #Staff model hata diya
 class Bill(models.Model):
     month = models.ForeignKey(
-        MonthlyExpense, on_delete=models.CASCADE, related_name="month_bills", null=True, blank=True
+        MonthlyExpense, on_delete=models.CASCADE, related_name="month_bills", null=True, blank=True , default=1
     )
     category = models.ForeignKey(
-        Category, on_delete=models.CASCADE, related_name="catagory_bills", null=True, blank=True
+        Category, on_delete=models.CASCADE, related_name="catagory_bills", null=True, blank=True , default=1
     )
     subcategory = models.ForeignKey(
-        SubCategory, on_delete=models.CASCADE, related_name="sub_bills", null=True, blank=True
+        SubCategory, on_delete=models.CASCADE, related_name="sub_bills", null=True, blank=True , default=1
     )
 
     voucher_no = models.CharField(max_length=50)
     date = models.DateField(default=timezone.now)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
-    expense_type = models.CharField(max_length=255)
-    purchased_by = models.CharField(max_length=1000)
-    paid_at = models.CharField(max_length=255)
+    description = models.CharField(max_length=1000)
     approved_by = models.CharField(max_length=255)
     bill_image = models.ImageField(upload_to="bills/", null=True, blank=True)
 
@@ -141,8 +139,8 @@ class Supplier(models.Model):
 
 # Company → Supplier Payment
 class SupplierPayment(models.Model):
-    supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name="payments")
-    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="supplier_payments")
+    supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name="payments" , default=1)
+    project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="supplier_payments" , default=1)
     voucher_no = models.CharField(max_length=100)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     date = models.DateField()
