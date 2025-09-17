@@ -10,7 +10,6 @@ from django.db.models import Sum
 
 # ---------------- BILL ----------------
 class BillSerializer(serializers.ModelSerializer):
-    # Dropdown ke liye IDs accept karenge
     month_id = serializers.PrimaryKeyRelatedField(
         queryset=MonthlyExpense.objects.all(),
         source="month",
@@ -27,9 +26,15 @@ class BillSerializer(serializers.ModelSerializer):
         write_only=True
     )
 
+    # Yeh frontend ko wapis dikhayenge
+    month_name = serializers.CharField(source="month.title", read_only=True)
+    category_name = serializers.CharField(source="category.title", read_only=True)
+    subcategory_name = serializers.CharField(source="subcategory.title", read_only=True)
+
     class Meta:
         model = Bill
         fields = '__all__'
+
 
     def validate_voucher_no(self, value):
         current_year = timezone.now().year
