@@ -1,21 +1,26 @@
 from django.contrib import admin
-from .models import MonthlyAttendanceSheet, DailyAttendanceEntry
+from .models import Attendance, MonthlyAttendance, AttendanceWindow
 
-class DailyAttendanceEntryInline(admin.TabularInline):
-    model = DailyAttendanceEntry
-    extra = 1  # Extra blank rows
-    fields = ('date', 'day', 'status')
-    readonly_fields = ('day',)
 
-@admin.register(MonthlyAttendanceSheet)
-class MonthlyAttendanceSheetAdmin(admin.ModelAdmin):
-    list_display = ('id' , 'profile', 'month', 'year', 'status', 'created_at')
-    list_filter = ('status', 'month', 'year')
-    search_fields = ('profile__name', 'month', 'year')
-    inlines = [DailyAttendanceEntryInline]
+@admin.register(AttendanceWindow)
+class AttendanceWindowAdmin(admin.ModelAdmin):
+    list_display = ("date", "is_open")
+    list_filter = ("is_open",)
+    ordering = ("-date",)
 
-@admin.register(DailyAttendanceEntry)
-class DailyAttendanceEntryAdmin(admin.ModelAdmin):
-    list_display = ('sheet', 'date', 'day', 'status')
-    list_filter = ('status', 'day')
-    search_fields = ('sheet__profile__name', 'date')
+
+@admin.register(MonthlyAttendance)
+class MonthlyAttendanceAdmin(admin.ModelAdmin):
+    list_display = ("profile", "month", "year", "total_present", "total_absent", "total_leave")
+    list_filter = ("year", "month")
+    search_fields = ("profile__name",)
+    ordering = ("-year", "-month")
+
+
+@admin.register(Attendance)
+class AttendanceAdmin(admin.ModelAdmin):
+    list_display = ("profile", "date", "day", "time", "status", "location", "monthly")
+    list_filter = ("status", "date", "monthly")
+    search_fields = ("profile__name", "location")
+    ordering = ("-date", "-time")
+    autocomplete_fields = ["profile", "monthly"]

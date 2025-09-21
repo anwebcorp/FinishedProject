@@ -1,44 +1,83 @@
 from django.db import models
 from profilepage.models import Profile
-import datetime
+from django.utils import timezone
+import pytz
 
-class MonthlyAttendanceSheet(models.Model):
-    STATUS_CHOICES = [
-        ('Draft', 'Draft'),
-        ('Saved', 'Saved'),
-    ]
-
-    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='monthly_attendance_sheets' , null=True , blank=True)
-    month = models.CharField(max_length=20)  # Example: "July"
-    year = models.PositiveIntegerField()     # Example: 2025
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='Draft')
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        unique_together = ('profile', 'month', 'year')  # 1 sheet per month per user
+class AttendanceWindow(models.Model):
+    date = models.DateField(unique=True)
+    is_open = models.BooleanField(default=True)  # 6 AM par True, 5 PM par False
 
     def __str__(self):
-        return f"{self.profile.name} - {self.month} {self.year}"
+        return f"{self.date} - {'Open' if self.is_open else 'Closed'}"
 
 
-class DailyAttendanceEntry(models.Model):
-    STATUS_CHOICES = [
-        ('Present', 'Present'),
-        ('Absent', 'Absent'),
-        ('Leave', 'Leave'),
-    ]
-
-    sheet = models.ForeignKey(MonthlyAttendanceSheet, on_delete=models.CASCADE, related_name='entries' , null=True , blank=True)
-    date = models.DateField()
-    day = models.CharField(max_length=20, blank=True)
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES)
+class MonthlyAttendance(models.Model):
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="monthly_attendance")
+    year = models.IntegerField()
+    month = models.IntegerField()
+    total_present = models.IntegerField(default=0)
+    total_absent = models.IntegerField(default=0)
+    total_leave = models.IntegerField(default=0)
 
     class Meta:
-        unique_together = ('sheet', 'date')  # Prevent duplicate entries in a sheet
+        unique_together = ('profile', 'year', 'month')
+
+    def __str__(self):
+        return f"{self.profile.name} - {self.month}/{self.year}"
+
+
+
+
+def pakistani_time():
+    # Pakistan timezone
+    pk_tz = pytz.timezone('Asia/Karachi')
+    return timezone.now().astimezone(pk_tz).time()
+
+
+
+class Attendance(models.Model):
+    STATUS_CHOICES = [
+        ("Present", "Present"),
+        ("Absent", "Absent"),
+        ("Leave", "Leave"),  # sirf admin set karega
+    ]
+
+    monthly = models.ForeignKey(
+        MonthlyAttendance,
+        on_delete=models.CASCADE,
+        related_name="daily_records",
+        null=True, blank=True
+    )
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="attendances")
+    date = models.DateField(default=timezone.now)
+    day = models.CharField(max_length=20, blank=True)
+    time = models.TimeField(default=pakistani_time)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES)
+    location = models.CharField(max_length=255, blank=True, null=True)
+
+    class Meta:
+        unique_together = ("profile", "date")
 
     def save(self, *args, **kwargs):
-        self.day = self.date.strftime("%A")
+        # auto day
+        if not self.day:
+            self.day = self.date.strftime("%A")
+
+        # parent monthly ensure
+        month = self.date.month
+        year = self.date.year
+        monthly, created = MonthlyAttendance.objects.get_or_create(
+            profile=self.profile, month=month, year=year
+        )
+        self.monthly = monthly
+
         super().save(*args, **kwargs)
 
+        # update monthly summary
+        monthly.total_present = monthly.daily_records.filter(status="Present").count()
+        monthly.total_absent = monthly.daily_records.filter(status="Absent").count()
+        monthly.total_leave = monthly.daily_records.filter(status="Leave").count()
+        monthly.save()
+
     def __str__(self):
-        return f"{self.sheet.profile.name} - {self.date} - {self.status}"
+        return f"{self.profile.name} - {self.date} - {self.status}"

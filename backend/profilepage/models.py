@@ -12,7 +12,7 @@ def validate_cnic(value):
 
 class Profile(models.Model):
     # Yeh aapka Employee ka model hai
-    user = models.OneToOneField(User , on_delete=models.CASCADE, related_name='employee_profile' , null=True , blank=True)
+    user = models.OneToOneField(User , on_delete=models.CASCADE, related_name='profile' , null=True , blank=True)
     name = models.CharField(max_length=250)
     cnic = models.CharField(max_length=13 , validators=[validate_cnic])
     phone_number = models.CharField(max_length=15) # CharField ko max_length ki zaroorat hoti hai

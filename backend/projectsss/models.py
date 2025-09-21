@@ -6,7 +6,7 @@ from django.db.models import Q
 class Project(models.Model):
     name = models.CharField(max_length=200)
 
-    def __str__(self):
+    def _str_(self):
         return self.name
 
 
@@ -24,7 +24,7 @@ class Head(models.Model):
         default="daily_expense"
     )
 
-    def __str__(self):
+    def _str_(self):
         return f"{self.name} ({self.type})"
 
 
@@ -32,7 +32,7 @@ class DailyExpense(models.Model):
     head = models.ForeignKey(Head, on_delete=models.CASCADE, related_name="daily_expenses" , null=True , blank=True)
     title = models.CharField(max_length=255)
 
-    def __str__(self):
+    def _str_(self):
         return self.title
 
 
@@ -44,7 +44,7 @@ class MonthlyExpense(models.Model):
     )
     title = models.CharField(max_length=255)
 
-    def __str__(self):
+    def _str_(self):
         return self.title
     
 
@@ -57,7 +57,7 @@ class Category(models.Model):
     )
     title = models.CharField(max_length=255)
 
-    def __str__(self):
+    def _str_(self):
         return self.title
 
 
@@ -70,20 +70,33 @@ class SubCategory(models.Model):
     )
     title = models.CharField(max_length=255)
 
-    def __str__(self):
+    def _str_(self):
         return self.title
 
 
 #Staff model hata diya
 class Bill(models.Model):
+    # TODO:These fields should be made non-nullable after proper data migration
     month = models.ForeignKey(
-        MonthlyExpense, on_delete=models.CASCADE, related_name="month_bills", null=True, blank=True , default=1
+        MonthlyExpense, 
+        on_delete=models.CASCADE, 
+        related_name="month_bills",
+        null=True,  # Keeping nullable for now
+        blank=True
     )
     category = models.ForeignKey(
-        Category, on_delete=models.CASCADE, related_name="catagory_bills", null=True, blank=True , default=1
+        Category, 
+        on_delete=models.CASCADE, 
+        related_name="catagory_bills",
+        null=True,  # Keeping nullable for now
+        blank=True
     )
     subcategory = models.ForeignKey(
-        SubCategory, on_delete=models.CASCADE, related_name="sub_bills", null=True, blank=True , default=1
+        SubCategory, 
+        on_delete=models.CASCADE, 
+        related_name="sub_bills",
+        null=True,  # Keeping nullable for now
+        blank=True
     )
 
     voucher_no = models.CharField(max_length=50)
@@ -102,7 +115,7 @@ class Bill(models.Model):
             )
         ]
 
-    def __str__(self):
+    def _str_(self):
         return f"Voucher {self.voucher_no} - {self.date}"
 
 
@@ -124,7 +137,7 @@ class FinancialStatus(models.Model):
     ]
     source = models.CharField(max_length=20, choices=PAYMENT_SOURCE_CHOICES)
 
-    def __str__(self):
+    def _str_(self):
         return f"{self.name} - {self.amount} ({self.source})"
 
 
@@ -133,7 +146,7 @@ class Supplier(models.Model):
     head = models.ForeignKey("Head", on_delete=models.CASCADE, related_name="suppliers")
     name = models.CharField(max_length=200)
 
-    def __str__(self):
+    def _str_(self):
         return self.name
 
 
@@ -147,7 +160,7 @@ class SupplierPayment(models.Model):
     description = models.TextField(blank=True, null=True)
     bill_image = models.ImageField(upload_to="supplier_payments/", blank=True, null=True)
 
-    def __str__(self):
+    def _str_(self):
         return f"Payment {self.voucher_no} - {self.supplier.name}"
 
 
@@ -161,5 +174,5 @@ class SupplierBill(models.Model):
     description = models.TextField(blank=True, null=True)
     bill_image = models.ImageField(upload_to="supplier_bills/", blank=True, null=True)
 
-    def __str__(self):
+    def _str_(self):
         return f"Bill {self.bill_no} - {self.supplier.name}"

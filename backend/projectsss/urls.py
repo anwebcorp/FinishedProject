@@ -46,5 +46,5 @@ urlpatterns = [
     path("suppliers/<int:supplier_id>/payments/", SupplierPaymentListCreateView.as_view(), name="supplier-payments"),
 
     # Supplier Bills
-    path("suppliers/<int:supplier_id>/bills/", SupplierBillListCreateView.as_view(), name="supplier-bills"),     
-]
+    path("suppliers/<int:supplier_id>/bills/", SupplierBillListCreateView.as_view(), name="supplier-bills"),
+    ]

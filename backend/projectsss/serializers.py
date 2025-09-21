@@ -12,28 +12,32 @@ from django.db.models import Sum
 class BillSerializer(serializers.ModelSerializer):
     month_id = serializers.PrimaryKeyRelatedField(
         queryset=MonthlyExpense.objects.all(),
-        source="month",
+        source='month',
         write_only=True
     )
     category_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(),
-        source="category",
+        source='category',
         write_only=True
     )
     subcategory_id = serializers.PrimaryKeyRelatedField(
         queryset=SubCategory.objects.all(),
-        source="subcategory",
+        source='subcategory',
         write_only=True
     )
 
-    # Yeh frontend ko wapis dikhayenge
-    month_name = serializers.CharField(source="month.title", read_only=True)
-    category_name = serializers.CharField(source="category.title", read_only=True)
-    subcategory_name = serializers.CharField(source="subcategory.title", read_only=True)
+    month_name = serializers.CharField(source='month.title', read_only=True)
+    category_name = serializers.CharField(source='category.title', read_only=True)
+    subcategory_name = serializers.CharField(source='subcategory.title', read_only=True)
 
     class Meta:
         model = Bill
-        fields = '__all__'
+        fields = [
+            'id', 'voucher_no', 'date', 'amount', 'description', 
+            'approved_by', 'bill_image', 'month', 'category', 'subcategory',
+            'month_id', 'category_id', 'subcategory_id',
+            'month_name', 'category_name', 'subcategory_name'
+        ]
 
 
     def validate_voucher_no(self, value):
@@ -41,6 +45,26 @@ class BillSerializer(serializers.ModelSerializer):
         if Bill.objects.filter(voucher_no=value, date__year=current_year).exists():
             raise serializers.ValidationError("Voucher number already exists for this year.")
         return value
+
+    def create(self, validated_data):
+        # Extract the nested objects
+        month = validated_data.get('month')
+        category = validated_data.get('category')
+        subcategory = validated_data.get('subcategory')
+
+        # Create the bill instance
+        bill = Bill.objects.create(
+            month=month,
+            category=category,
+            subcategory=subcategory,
+            voucher_no=validated_data.get('voucher_no'),
+            date=validated_data.get('date'),
+            amount=validated_data.get('amount'),
+            description=validated_data.get('description'),
+            approved_by=validated_data.get('approved_by'),
+            bill_image=validated_data.get('bill_image')
+        )
+        return bill
 
 
 # ---------------- SUBCATEGORY ----------------
@@ -181,4 +205,4 @@ class SupplierBillSerializer(serializers.ModelSerializer):
         fields = [
             "id", "bill_no", "supplier", "supplier_name",
             "project", "project_name", "amount", "date", "description", "bill_image"
-        ]
+]

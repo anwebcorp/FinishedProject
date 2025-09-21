@@ -1,52 +1,70 @@
-from rest_framework import generics, permissions
-from .models import MonthlyAttendanceSheet
-from .serializers import MonthlyAttendanceSheetSerializer
-
-# 🔐 Admin-only permission
-class IsAdminUser(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return request.user and request.user.is_staff
-
-# 👤 Employee-only permission
-class IsEmployee(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return request.user and not request.user.is_staff
+from rest_framework import generics, status
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from django.utils import timezone
+from .models import Attendance, MonthlyAttendance, AttendanceWindow
+from .serializers import AttendanceSerializer, MonthlyAttendanceSerializer
+from rest_framework import permissions
 
 
-# 🔹 Admin: Create Monthly Sheet with entries
-class MonthlyAttendanceCreateView(generics.CreateAPIView):
-    queryset = MonthlyAttendanceSheet.objects.all()
-    serializer_class = MonthlyAttendanceSheetSerializer
-    permission_classes = [permissions.IsAdminUser]
+# ----------- Attendance Create (Employee) -------------
+class AttendanceCreateView(generics.CreateAPIView):
+    queryset = Attendance.objects.all()
+    serializer_class = AttendanceSerializer
+    permission_classes = [IsAuthenticated]
+
+    def create(self, request, *args, **kwargs):
+        today = timezone.localdate()
+        window, created = AttendanceWindow.objects.get_or_create(date=today)
+
+        if not window.is_open:
+            return Response(
+                {"error": "Attendance window is closed (after 5 PM)."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        serializer = self.get_serializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        attendance = serializer.save(profile=request.user.profile)
+
+        monthly = attendance.monthly
+        return Response(
+            {
+                "message": "Attendance marked ✅",
+                "daily_attendance": AttendanceSerializer(attendance).data,
+                "monthly_summary": MonthlyAttendanceSerializer(monthly).data,
+            },
+            status=status.HTTP_201_CREATED
+        )
 
 
-# 🔹 Admin: Update/Delete a Sheet
-class MonthlyAttendanceUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = MonthlyAttendanceSheet.objects.all()
-    serializer_class = MonthlyAttendanceSheetSerializer
-    permission_classes = [permissions.IsAdminUser]
+# ----------- Daily Attendance List (Admin only) -------------
+class DailyAttendanceAdminView(generics.ListAPIView):
+    queryset = Attendance.objects.all()
+    serializer_class = AttendanceSerializer
+    permission_classes = [IsAdminUser]
+
+    def get_queryset(self):
+        today = timezone.localdate()
+        return Attendance.objects.filter(date=today).order_by("profile__name")
 
 
-# 🔹 Admin: List all Sheets
-class MonthlyAttendanceListAllView(generics.ListAPIView):
-    queryset = MonthlyAttendanceSheet.objects.all().order_by('-year', '-month')
-    serializer_class = MonthlyAttendanceSheetSerializer
-    permission_classes = [permissions.IsAdminUser]
-
-
-# 👤 Employee: View only their own monthly sheets
-class MyMonthlyAttendanceSheetsView(generics.ListAPIView):
-    serializer_class = MonthlyAttendanceSheetSerializer
+# ----------- Monthly Attendance (Employee self view) -------------
+class MonthlyAttendanceListView(generics.ListAPIView):
+    serializer_class = MonthlyAttendanceSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return MonthlyAttendanceSheet.objects.filter(profile__user=self.request.user).order_by('-year', '-month')
+        user = self.request.user
 
+        if user.is_superuser or user.is_staff:
+            # Admin ko sabka monthly attendance milega
+            return MonthlyAttendance.objects.all().order_by("-year", "-month")
+        
+        # Normal employee -> sirf apna attendance
+        if hasattr(user, "profile"):
+            return MonthlyAttendance.objects.filter(
+                profile=user.profile
+            ).order_by("-year", "-month")
 
-# 👤 Employee: View one specific sheet
-class MyMonthlyAttendanceDetailView(generics.RetrieveAPIView):
-    serializer_class = MonthlyAttendanceSheetSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_queryset(self):
-        return MonthlyAttendanceSheet.objects.filter(profile__user=self.request.user)
+        return MonthlyAttendance.objects.none()
