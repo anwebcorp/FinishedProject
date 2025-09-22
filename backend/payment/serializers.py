@@ -1,15 +1,6 @@
 from rest_framework import serializers
-from .models import PaymentMonth, AdvancePayment , PaidTillJoining, MonthlyPaidAddition 
+from .models import PaymentMonth, AdvancePayment, PaidTillJoining, MonthlyPaidAddition
 from profilepage.models import Profile
-
-
-class PaymentMonthSerializer(serializers.ModelSerializer):
-    # This will allow you to pass profile's ID (e.g., 1, 2, 3) in the request
-    profile = serializers.PrimaryKeyRelatedField(queryset=Profile.objects.all(), required=True)
-
-    class Meta:
-        model = PaymentMonth
-        fields = '__all__' 
 
 
 class AdvancePaymentSerializer(serializers.ModelSerializer):
@@ -19,8 +10,9 @@ class AdvancePaymentSerializer(serializers.ModelSerializer):
 
 
 class PaymentMonthSerializer(serializers.ModelSerializer):
-    advances = AdvancePaymentSerializer(many=True)
+    profile = serializers.PrimaryKeyRelatedField(queryset=Profile.objects.all(), required=True)
     profile_name = serializers.CharField(source='profile.name', read_only=True)
+    advances = AdvancePaymentSerializer(many=True, required=False)
 
     class Meta:
         model = PaymentMonth
@@ -51,7 +43,7 @@ class PaymentMonthSerializer(serializers.ModelSerializer):
         payment = PaymentMonth.objects.create(**validated_data)
 
         for advance_data in advances_data:
-            AdvancePayment.objects.create(payment_month=payment, **advance_data)  # ✅ Corrected line
+            AdvancePayment.objects.create(payment_month=payment, **advance_data)
 
         total_advance = self.calculate_total_advance(advances_data)
         payment.total_advance = total_advance
@@ -66,7 +58,7 @@ class PaymentMonthSerializer(serializers.ModelSerializer):
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
-        # Delete old advances and re-create
+        # Reset advances
         instance.advances.all().delete()
         for advance_data in advances_data:
             AdvancePayment.objects.create(payment_month=instance, **advance_data)
@@ -76,7 +68,6 @@ class PaymentMonthSerializer(serializers.ModelSerializer):
         instance.net_pay = self.calculate_net_pay(validated_data, total_advance)
         instance.save()
         return instance
-    
 
 
 class MonthlyPaidAdditionSerializer(serializers.ModelSerializer):
@@ -84,13 +75,14 @@ class MonthlyPaidAdditionSerializer(serializers.ModelSerializer):
         model = MonthlyPaidAddition
         fields = ['id', 'month', 'amount', 'created_at']
 
+
 class PaidTillJoiningSerializer(serializers.ModelSerializer):
     total_paid = serializers.SerializerMethodField()
     monthly_payments = MonthlyPaidAdditionSerializer(many=True, read_only=True)
 
     class Meta:
         model = PaidTillJoining
-        fields = ['profile','joining_date', 'initial_amount', 'total_paid', 'monthly_payments']
+        fields = ['profile', 'joining_date', 'initial_amount', 'total_paid', 'monthly_payments']
 
     def get_total_paid(self, obj):
         return obj.initial_amount + sum(p.amount for p in obj.monthly_payments.all())

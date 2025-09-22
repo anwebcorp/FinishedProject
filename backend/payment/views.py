@@ -5,6 +5,7 @@ from profilepage.models import Profile
 from rest_framework.response import Response
 from rest_framework import status
 from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import NotFound
 
 
 
@@ -19,7 +20,6 @@ class PaymentMonthListCreateView(generics.ListCreateAPIView):
     serializer_class = PaymentMonthSerializer
     permission_classes = [IsAdminOrReadOnly]
 
-    # Override get_queryset to filter by profile ID if provided in query params
     def get_queryset(self):
         queryset = PaymentMonth.objects.all()
         profile_id = self.request.query_params.get('profile')
@@ -47,8 +47,11 @@ class MySalarySlipsView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        profile = get_object_or_404(Profile, user=self.request.user)
-        return PaymentMonth.objects.filter(profile=profile)
+        try:
+            profile = Profile.objects.get(user=self.request.user)
+            return PaymentMonth.objects.filter(profile=profile)
+        except Profile.DoesNotExist:
+            return PaymentMonth.objects.none()
 
 
 class PaidTillJoiningCreateView(generics.CreateAPIView):
@@ -63,8 +66,12 @@ class TotalPaidView(generics.RetrieveAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_object(self):
-        profile = get_object_or_404(Profile, user=self.request.user)
-        return get_object_or_404(PaidTillJoining, profile=profile)
+        try:
+            profile = Profile.objects.get(user=self.request.user)
+            return PaidTillJoining.objects.get(profile=profile)
+        except (Profile.DoesNotExist, PaidTillJoining.DoesNotExist):
+            raise NotFound("No record found for this user.")
+
 
 
 

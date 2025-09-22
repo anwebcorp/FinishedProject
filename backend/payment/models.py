@@ -8,7 +8,7 @@ class PaymentMonth(models.Model):
         ('Unpaid', 'Unpaid')
     )
 
-    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='salary_slips' , null=True , blank=True)
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='salary_slips', null=True, blank=True)
     month = models.CharField(max_length=50)
     basic_salary = models.PositiveIntegerField(default=0)
 
@@ -28,9 +28,8 @@ class PaymentMonth(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.profile.name} - {self.month}"
+        return f"{self.profile.name if self.profile else 'No Profile'} - {self.month}"
     
-
     def save(self, *args, **kwargs):
         self.total_advance = sum(a.amount for a in self.advances.all()) if self.pk else 0
         self.net_pay = (
@@ -41,6 +40,7 @@ class PaymentMonth(models.Model):
             - self.total_advance
         )
         super().save(*args, **kwargs)
+
 
 
 
