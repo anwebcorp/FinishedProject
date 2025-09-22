@@ -1,8 +1,5 @@
 from rest_framework import serializers
-from .models import PaymentMonth, AdvancePayment , PaidTillJoining, MonthlyPaidAddition
-from django.utils import timezone
-from rest_framework import serializers
-from .models import PaymentMonth
+from .models import PaymentMonth, AdvancePayment , PaidTillJoining, MonthlyPaidAddition 
 from profilepage.models import Profile
 
 

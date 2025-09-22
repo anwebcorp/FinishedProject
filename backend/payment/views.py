@@ -1,12 +1,10 @@
 from rest_framework import generics, permissions
 from .models import PaymentMonth , PaidTillJoining, MonthlyPaidAddition
 from .serializers import PaymentMonthSerializer ,  PaidTillJoiningSerializer, MonthlyPaidAdditionSerializer
-from profilepage.models import Profile # Make sure this import is correct for your Profile model
+from profilepage.models import Profile  
 from rest_framework.response import Response
 from rest_framework import status
-# No need for ModelViewSet and viewsets imports if not used elsewhere
-# from rest_framework.viewsets import ModelViewSet
-# from rest_framework import viewsets
+
 
 
 class IsAdminOrReadOnly(permissions.BasePermission):
