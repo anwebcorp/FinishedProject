@@ -4,6 +4,7 @@ from .serializers import PaymentMonthSerializer ,  PaidTillJoiningSerializer, Mo
 from profilepage.models import Profile  
 from rest_framework.response import Response
 from rest_framework import status
+from django.shortcuts import get_object_or_404
 
 
 
@@ -32,19 +33,7 @@ class PaymentMonthListCreateView(generics.ListCreateAPIView):
                 queryset = PaymentMonth.objects.none() # Return empty queryset if profile not found
         return queryset
 
-    # Optional: You might want to explicitly set the profile during creation if not handled by serializer's create method
-    # def perform_create(self, serializer):
-    #     profile_id = self.request.data.get('profile')
-    #     if profile_id:
-    #         try:
-    #             profile_instance = Profile.objects.get(id=profile_id)
-    #             serializer.save(profile=profile_instance)
-    #         except Profile.DoesNotExist:
-    #             raise serializers.ValidationError({"profile": "Profile with this ID does not exist."})
-    #     else:
-    #         # Fallback if profile is not provided in data, might link to admin's profile or raise error
-    #         # Or, if your serializer already handles this with `profile = serializers.PrimaryKeyRelatedField(...)`
-    #         serializer.save()
+   
 
 
 class PaymentMonthDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -58,7 +47,7 @@ class MySalarySlipsView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        profile = Profile.objects.get(user=self.request.user)
+        profile = get_object_or_404(Profile, user=self.request.user)
         return PaymentMonth.objects.filter(profile=profile)
 
 
@@ -67,16 +56,18 @@ class PaidTillJoiningCreateView(generics.CreateAPIView):
     serializer_class = PaidTillJoiningSerializer
     permission_classes = [permissions.IsAdminUser]
 
-# 👇 Employees can view their total paid amount
+
+
 class TotalPaidView(generics.RetrieveAPIView):
     serializer_class = PaidTillJoiningSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_object(self):
-        profile = Profile.objects.get(user=self.request.user)
-        return PaidTillJoining.objects.get(profile=profile)
+        profile = get_object_or_404(Profile, user=self.request.user)
+        return get_object_or_404(PaidTillJoining, profile=profile)
 
-# 👇 2. Admin can add monthly payments
+
+
 class MonthlyPaidAddView(generics.ListCreateAPIView):
     serializer_class = MonthlyPaidAdditionSerializer
     permission_classes = [permissions.IsAdminUser]
@@ -84,16 +75,17 @@ class MonthlyPaidAddView(generics.ListCreateAPIView):
     def get_queryset(self):
         return MonthlyPaidAddition.objects.all()
 
-# 👇 3. Employees can view their monthly payments
+
+
 class EmployeeMonthlyPaymentsView(generics.ListAPIView):
     serializer_class = MonthlyPaidAdditionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        profile = Profile.objects.get(user=self.request.user)
+        profile = get_object_or_404(Profile, user=self.request.user)
         return MonthlyPaidAddition.objects.filter(profile=profile)
 
-# 👇 4. Admin can set initial paid till joining amount for a profile (One-time only)
+
 class AdminSetInitialPaidView(generics.CreateAPIView):
     serializer_class = PaidTillJoiningSerializer
     permission_classes = [permissions.IsAdminUser]
