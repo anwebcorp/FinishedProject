@@ -1,14 +1,13 @@
 from rest_framework import generics, permissions
-from .models import PaymentMonth , PaidTillJoining, MonthlyPaidAddition
-from .serializers import PaymentMonthSerializer ,  PaidTillJoiningSerializer, MonthlyPaidAdditionSerializer
-from profilepage.models import Profile  
 from rest_framework.response import Response
-from rest_framework import status
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import NotFound
+
+from .models import PaymentMonth, Deduction, Allowance
+from .serializers import PaymentMonthSerializer
+from profilepage.models import Profile
 
 
-
+# ✅ Custom Permission
 class IsAdminOrReadOnly(permissions.BasePermission):
     def has_permission(self, request, view):
         if request.user.is_staff:
@@ -16,6 +15,7 @@ class IsAdminOrReadOnly(permissions.BasePermission):
         return request.method in permissions.SAFE_METHODS
 
 
+# ✅ List all salary slips OR create new (Admin only can create)
 class PaymentMonthListCreateView(generics.ListCreateAPIView):
     serializer_class = PaymentMonthSerializer
     permission_classes = [IsAdminOrReadOnly]
@@ -23,25 +23,24 @@ class PaymentMonthListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         queryset = PaymentMonth.objects.all()
         profile_id = self.request.query_params.get('profile')
+
         if profile_id:
             try:
-                # Assuming 'profile' is a ForeignKey to Profile model
                 profile = Profile.objects.get(id=profile_id)
                 queryset = queryset.filter(profile=profile)
             except Profile.DoesNotExist:
-                # Handle case where profile_id does not exist
-                queryset = PaymentMonth.objects.none() # Return empty queryset if profile not found
+                return PaymentMonth.objects.none()
         return queryset
 
-   
 
-
+# ✅ Retrieve / Update / Delete single salary slip
 class PaymentMonthDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = PaymentMonth.objects.all()
     serializer_class = PaymentMonthSerializer
     permission_classes = [IsAdminOrReadOnly]
 
 
+# ✅ Employee apna salary slip khud dekh sakta hai
 class MySalarySlipsView(generics.ListAPIView):
     serializer_class = PaymentMonthSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -53,57 +52,3 @@ class MySalarySlipsView(generics.ListAPIView):
         except Profile.DoesNotExist:
             return PaymentMonth.objects.none()
 
-
-class PaidTillJoiningCreateView(generics.CreateAPIView):
-    queryset = PaidTillJoining.objects.all()
-    serializer_class = PaidTillJoiningSerializer
-    permission_classes = [permissions.IsAdminUser]
-
-
-
-class TotalPaidView(generics.RetrieveAPIView):
-    serializer_class = PaidTillJoiningSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_object(self):
-        try:
-            profile = Profile.objects.get(user=self.request.user)
-            return PaidTillJoining.objects.get(profile=profile)
-        except (Profile.DoesNotExist, PaidTillJoining.DoesNotExist):
-            raise NotFound("No record found for this user.")
-
-
-
-
-class MonthlyPaidAddView(generics.ListCreateAPIView):
-    serializer_class = MonthlyPaidAdditionSerializer
-    permission_classes = [permissions.IsAdminUser]
-
-    def get_queryset(self):
-        return MonthlyPaidAddition.objects.all()
-
-
-
-class EmployeeMonthlyPaymentsView(generics.ListAPIView):
-    serializer_class = MonthlyPaidAdditionSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_queryset(self):
-        profile = get_object_or_404(Profile, user=self.request.user)
-        return MonthlyPaidAddition.objects.filter(profile=profile)
-
-
-class AdminSetInitialPaidView(generics.CreateAPIView):
-    serializer_class = PaidTillJoiningSerializer
-    permission_classes = [permissions.IsAdminUser]
-
-    def create(self, request, *args, **kwargs):
-        profile_id = request.data.get('profile')
-
-        if PaidTillJoining.objects.filter(profile_id=profile_id).exists():
-            return Response(
-                {"profile": ["paid till joining with this profile already exists."]},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        return super().create(request, *args, **kwargs)

@@ -7,14 +7,14 @@ from .views import (
 )
 
 urlpatterns = [
-    # admin can create salary slip, post .. 
-    path('admin/salary-slips/', PaymentMonthListCreateView.as_view(), name='salary-slip-create-list'),
-    #retrive by pk , delete, update
+    # Admin routes
+    # Salary slip list + create (sirf admin create kar sakta hai)
+    path('admin/salary-slips/', PaymentMonthListCreateView.as_view(), name='salary-slip-list-create'),
+
+    # Salary slip detail (retrieve / update / delete by pk)
     path('admin/salary-slips/<int:pk>/', PaymentMonthDetailView.as_view(), name='salary-slip-detail'),
 
-    # User route
-    #employee can see their own data by get
+    # Employee route
+    # Current employee apne slips dekh sakta hai
     path('my-salary-slips/', MySalarySlipsView.as_view(), name='my-salary-slips'),
-    
 ]
-
