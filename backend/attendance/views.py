@@ -80,3 +80,25 @@ class MonthlyAttendanceListView(generics.ListAPIView):
             ).order_by("-year", "-month")
 
         return MonthlyAttendance.objects.none()
+
+
+
+
+class MarkLeaveAdminView(generics.UpdateAPIView):
+    queryset = Attendance.objects.all()
+    serializer_class = AttendanceSerializer
+    permission_classes = [permissions.IsAdminUser]
+
+    def update(self, request, *args, **kwargs):
+        attendance = self.get_object()
+
+        if attendance.status == "Leave":
+            return Response({"error": "Leave already marked."}, status=status.HTTP_400_BAD_REQUEST)
+
+        attendance.status = "Leave"
+        attendance.save()
+
+        return Response(
+            {"message": "Leave marked successfully ✅", "data": AttendanceSerializer(attendance).data},
+            status=status.HTTP_200_OK
+        )
