@@ -2,6 +2,8 @@ from django.db import models
 from profilepage.models import Profile
 from django.utils import timezone
 import pytz
+from django.db import transaction
+
 
 class AttendanceWindow(models.Model):
     date = models.DateField(unique=True)
@@ -73,11 +75,7 @@ class Attendance(models.Model):
 
         super().save(*args, **kwargs)
 
-        # update monthly summary
         monthly.total_present = monthly.daily_records.filter(status="Present").count()
         monthly.total_absent = monthly.daily_records.filter(status="Absent").count()
         monthly.total_leave = monthly.daily_records.filter(status="Leave").count()
         monthly.save()
-
-    def __str__(self):
-        return f"{self.profile.name} - {self.date} - {self.status}"

@@ -5,7 +5,7 @@ from django.utils import timezone
 from .models import Attendance, MonthlyAttendance, AttendanceWindow
 from .serializers import AttendanceSerializer, MonthlyAttendanceSerializer
 from rest_framework import permissions
-
+from django.db import transaction
 
 # ----------- Attendance Create (Employee) -------------
 class AttendanceCreateView(generics.CreateAPIView):
@@ -23,11 +23,23 @@ class AttendanceCreateView(generics.CreateAPIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
+        # 👇 ensure ek din me ek hi attendance record ho
+        profile = request.user.profile
+        existing = Attendance.objects.filter(profile=profile, date=today).first()
+        if existing:
+            return Response(
+                {"error": "Attendance already marked for today."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # serializer save karega naya attendance
         serializer = self.get_serializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-        attendance = serializer.save(profile=request.user.profile)
+        attendance = serializer.save(profile=profile, date=today)
 
-        monthly = attendance.monthly
+        # monthly summary fresh fetch
+        monthly = MonthlyAttendance.objects.get(id=attendance.monthly.id)
+
         return Response(
             {
                 "message": "Attendance marked ✅",
