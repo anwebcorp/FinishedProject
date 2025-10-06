@@ -31,31 +31,45 @@ class AttendanceCreateView(generics.CreateAPIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        serializer = self.get_serializer(data=request.data, context={"request": request})
-        serializer.is_valid(raise_exception=True)
-        attendance = serializer.save(profile=profile, date=today)
+        # Make sure monthly ID is properly set
+        with transaction.atomic():
+            serializer = self.get_serializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            
+            # Create or get monthly attendance first
+            monthly, created = MonthlyAttendance.objects.get_or_create(
+                profile=profile,
+                year=today.year,
+                month=today.month
+            )
+            
+            # Save attendance with explicit monthly reference
+            attendance = serializer.save(
+                profile=profile,
+                date=today,
+                monthly=monthly  # Explicitly set the monthly reference
+            )
 
-        monthly = MonthlyAttendance.objects.get(id=attendance.monthly.id)
-
-        return Response(
-            {
-                "message": "Attendance marked ✅",
-                "daily_attendance": AttendanceSerializer(attendance).data,
-                "monthly_summary": MonthlyAttendanceSerializer(monthly).data,
-            },
-            status=status.HTTP_201_CREATED
-        )
+            return Response(
+                {
+                    "message": "Attendance marked ✅",
+                    "daily_attendance": AttendanceSerializer(attendance).data,
+                    "monthly_summary": MonthlyAttendanceSerializer(monthly).data,
+                },
+                status=status.HTTP_201_CREATED
+            )
 
 
 # ----------- Daily Attendance List (Admin only) -------------
 class DailyAttendanceAdminView(generics.ListAPIView):
-    queryset = Attendance.objects.all()
     serializer_class = AttendanceSerializer
     permission_classes = [IsAdminUser]
 
     def get_queryset(self):
-        today = timezone.localdate()
-        return Attendance.objects.filter(date=today).order_by("profile__name")
+        date_param = self.request.query_params.get('date')
+        if date_param:
+            return Attendance.objects.filter(date=date_param).select_related('profile').order_by('profile__id')
+        return Attendance.objects.filter(date=timezone.localdate()).select_related('profile').order_by('profile__id')
 
 
 # ----------- Monthly Attendance (Employee self view) -------------

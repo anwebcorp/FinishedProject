@@ -3,9 +3,11 @@ from .models import Attendance, MonthlyAttendance
 
 
 class AttendanceSerializer(serializers.ModelSerializer):
+    monthly = serializers.PrimaryKeyRelatedField(read_only=True)  # Add this line
+
     class Meta:
         model = Attendance
-        fields = ["id", "date", "day", "time", "status", "location", "monthly"]
+        fields = ["id", "date", "day", "time", "status", "location", "monthly", "profile"]
         read_only_fields = ["day", "time", "monthly"]
 
 

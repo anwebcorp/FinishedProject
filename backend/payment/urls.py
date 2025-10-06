@@ -4,6 +4,7 @@ from .views import (
     PaymentMonthListCreateView,
     PaymentMonthDetailView,
     MySalarySlipsView,
+    DownloadSalarySlipView
 )
 
 urlpatterns = [
@@ -17,4 +18,7 @@ urlpatterns = [
     # Employee route
     # Current employee apne slips dekh sakta hai
     path('my-salary-slips/', MySalarySlipsView.as_view(), name='my-salary-slips'),
+
+    path('salary-slip/<int:pk>/download/', DownloadSalarySlipView.as_view(), name='download-salary-slip'),
+
 ]

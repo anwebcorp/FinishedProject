@@ -65,17 +65,26 @@ class Attendance(models.Model):
         if not self.day:
             self.day = self.date.strftime("%A")
 
-        # parent monthly ensure
-        month = self.date.month
-        year = self.date.year
-        monthly, created = MonthlyAttendance.objects.get_or_create(
-            profile=self.profile, month=month, year=year
-        )
-        self.monthly = monthly
-
-        super().save(*args, **kwargs)
-
-        monthly.total_present = monthly.daily_records.filter(status="Present").count()
-        monthly.total_absent = monthly.daily_records.filter(status="Absent").count()
-        monthly.total_leave = monthly.daily_records.filter(status="Leave").count()
-        monthly.save()
+        # Ensure monthly record exists and matches profile
+        with transaction.atomic():
+            month = self.date.month
+            year = self.date.year
+            
+            # Get or create monthly record with explicit profile
+            monthly, created = MonthlyAttendance.objects.get_or_create(
+                profile=self.profile,
+                month=month,
+                year=year
+            )
+            
+            # Ensure we're using the correct monthly record
+            self.monthly = monthly
+            
+            # Save attendance record
+            super().save(*args, **kwargs)
+            
+            # Update monthly totals
+            monthly.total_present = monthly.daily_records.filter(status="Present").count()
+            monthly.total_absent = monthly.daily_records.filter(status="Absent").count()
+            monthly.total_leave = monthly.daily_records.filter(status="Leave").count()
+            monthly.save()
