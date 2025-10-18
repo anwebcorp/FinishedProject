@@ -44,7 +44,7 @@ class BillSerializer(serializers.ModelSerializer):
         model = Bill
         fields = [
             'id', 'voucher_no', 'date', 'amount', 'description', 
-            'approved_by', 'bill_image', 'month', 'category', 'subcategory',
+            'approved_by', 'month', 'category', 'subcategory',
             'month_id', 'category_id', 'subcategory_id',
             'month_name', 'category_name', 'subcategory_name' , 'images', 'uploaded_images'
         ]
