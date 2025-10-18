@@ -2,13 +2,19 @@ from rest_framework import serializers
 from .models import (
     Project, Head, DailyExpense, MonthlyExpense, Category,
     SubCategory, Bill, FinancialStatus,
-    Supplier, SupplierPayment, SupplierBill
+    Supplier, SupplierPayment, SupplierBill , BillImage
 )
 from django.utils import timezone
 from django.db.models import Sum
 
 
 # ---------------- BILL ----------------
+
+class BillImageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BillImage
+        fields = ['id' , 'image']
+
 class BillSerializer(serializers.ModelSerializer):
     month_id = serializers.PrimaryKeyRelatedField(
         queryset=MonthlyExpense.objects.all(),
@@ -25,7 +31,11 @@ class BillSerializer(serializers.ModelSerializer):
         source='subcategory',
         write_only=True
     )
-
+    
+    images = BillImageSerializer(many=True, read_only=True)
+    uploaded_images = serializers.ListField(
+    child=serializers.ImageField(), write_only=True, required=False)
+    
     month_name = serializers.CharField(source='month.title', read_only=True)
     category_name = serializers.CharField(source='category.title', read_only=True)
     subcategory_name = serializers.CharField(source='subcategory.title', read_only=True)
@@ -36,9 +46,17 @@ class BillSerializer(serializers.ModelSerializer):
             'id', 'voucher_no', 'date', 'amount', 'description', 
             'approved_by', 'bill_image', 'month', 'category', 'subcategory',
             'month_id', 'category_id', 'subcategory_id',
-            'month_name', 'category_name', 'subcategory_name'
+            'month_name', 'category_name', 'subcategory_name' , 'images', 'uploaded_images'
         ]
+    
+    def create(self, validated_data):
+        uploaded_images = validated_data.pop("uploaded_images", [])
+        bill = Bill.objects.create(**validated_data)
 
+        for image in uploaded_images:
+            BillImage.objects.create(bill=bill, image=image)
+
+        return bill
 
     def validate_voucher_no(self, value):
         current_year = timezone.now().year

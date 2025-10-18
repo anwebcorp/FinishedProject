@@ -107,7 +107,7 @@ class BillCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         month_id = self.kwargs["month_id"]
-        return Bill.objects.filter(month_id=month_id).order_by("-date")
+        return Bill.objects.filter(month_id=month_id).order_by("voucher_no")
 
     def perform_create(self, serializer):
         month_id = self.kwargs["month_id"]

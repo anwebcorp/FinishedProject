@@ -117,6 +117,14 @@ class Bill(models.Model):
 
     def _str_(self):
         return f"Voucher {self.voucher_no} - {self.date}"
+    
+
+class BillImage(models.Model):
+    bill = models.ForeignKey(Bill , on_delete=models.CASCADE , related_name='images')
+    image = models.ImageField(upload_to="bills/")
+
+    def __str__(self):
+        return f"Image for Bill {self.bill.voucher_no}"    
 
 
 
