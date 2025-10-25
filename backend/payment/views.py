@@ -178,7 +178,7 @@ class DownloadSalarySlipView(APIView):
 
         # ---------- Footer ----------
         footer = Paragraph(
-            "<i>This salary slip is system-generated and does not require signature.</i>",
+            "<i>Employees are advised to check the accuracy of all payment details. Unsigned copies are not considered official.</i>",
             styles['Normal']
         )
         elements.append(footer)
