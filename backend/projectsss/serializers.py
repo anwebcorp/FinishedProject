@@ -49,14 +49,6 @@ class BillSerializer(serializers.ModelSerializer):
             'month_name', 'category_name', 'subcategory_name' , 'images', 'uploaded_images'
         ]
     
-    def create(self, validated_data):
-        uploaded_images = validated_data.pop("uploaded_images", [])
-        bill = Bill.objects.create(**validated_data)
-
-        for image in uploaded_images:
-            BillImage.objects.create(bill=bill, image=image)
-
-        return bill
 
     def validate_voucher_no(self, value):
         current_year = timezone.now().year
@@ -65,6 +57,7 @@ class BillSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
+        uploaded_images = validated_data.pop("uploaded_images", [])
         # Extract the nested objects
         month = validated_data.get('month')
         category = validated_data.get('category')
@@ -82,6 +75,11 @@ class BillSerializer(serializers.ModelSerializer):
             approved_by=validated_data.get('approved_by'),
             bill_image=validated_data.get('bill_image')
         )
+
+        for image in uploaded_images:
+            BillImage.objects.create(bill=bill, image=image)
+
+
         return bill
 
 

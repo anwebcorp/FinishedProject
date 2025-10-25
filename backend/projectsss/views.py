@@ -12,6 +12,7 @@ from .serializers import (
     SupplierSerializer, SupplierPaymentSerializer, SupplierBillSerializer
 )
 from django.db.models import Sum
+from rest_framework.parsers import MultiPartParser, FormParser
 
 
 # Custom permission for admin-only creation
@@ -99,11 +100,11 @@ class SubCategoryListCreateView(generics.ListCreateAPIView):
         serializer.save(category_id=category_id)
 
 
-# Bill (admin-only creation)
-# Bill (admin-only creation)
+
 class BillCreateView(generics.ListCreateAPIView):
     serializer_class = BillSerializer
     permission_classes = [IsAdminOrReadOnly]
+    parser_classes = [MultiPartParser, FormParser]  # <-- required for image uploads
 
     def get_queryset(self):
         month_id = self.kwargs["month_id"]
@@ -111,14 +112,19 @@ class BillCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         month_id = self.kwargs["month_id"]
-        category_id = self.request.data.get("category")   # dropdown se aayega
-        subcategory_id = self.request.data.get("subcategory")  # dropdown se aayega
+        category_id = self.request.data.get("category")
+        subcategory_id = self.request.data.get("subcategory")
+
+        # Get multiple files from form-data
+        uploaded_files = self.request.FILES.getlist("uploaded_images")
 
         serializer.save(
             month_id=month_id,
             category_id=category_id,
-            subcategory_id=subcategory_id
+            subcategory_id=subcategory_id,
+            uploaded_images=uploaded_files
         )
+
 
 
 
