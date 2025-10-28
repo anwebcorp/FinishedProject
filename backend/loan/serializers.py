@@ -1,6 +1,5 @@
 from rest_framework import serializers
 from .models import Loan, LoanRepayment, LoanSummary
-from profilepage.models import Profile
 
 
 class LoanSerializer(serializers.ModelSerializer):
@@ -25,4 +24,4 @@ class LoanSummarySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = LoanSummary
-        fields = ['profile', 'profile_name', 'total_loan', 'total_repaid', 'remaining']
+        fields = ['id', 'profile', 'profile_name', 'total_loan', 'total_repaid', 'remaining']

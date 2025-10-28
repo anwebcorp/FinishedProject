@@ -1,8 +1,12 @@
 from django.urls import path
-from .views import LoanCreateView, LoanRepayView, LoanSummaryView
+from .views import (
+    LoanListCreateView,
+    LoanRepaymentListCreateView,
+    LoanSummaryDetailView
+)
 
 urlpatterns = [
-    path('add-loan/', LoanCreateView.as_view(), name='add-loan'),
-    path('repay-loan/', LoanRepayView.as_view(), name='repay-loan'),
-    path('loan-summary/<int:profile_id>/', LoanSummaryView.as_view(), name='loan-summary'),
+    path('loans/', LoanListCreateView.as_view(), name='loan-list-create'),
+    path('repayments/', LoanRepaymentListCreateView.as_view(), name='repayment-list-create'),
+    path('summary/<int:pk>/', LoanSummaryDetailView.as_view(), name='loan-summary-detail'),
 ]

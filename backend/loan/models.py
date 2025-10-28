@@ -1,6 +1,7 @@
 from django.db import models
-from profilepage.models import Profile
 from django.utils import timezone
+from profilepage.models import Profile
+
 
 class Loan(models.Model):
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='loans')
@@ -9,7 +10,7 @@ class Loan(models.Model):
     amount = models.PositiveIntegerField()
 
     def __str__(self):
-        return f"{self.profile.name} - {self.amount} ({self.issue_date})"
+        return f"{self.profile.name} - Loan {self.amount} ({self.issue_date})"
 
 
 class LoanRepayment(models.Model):
@@ -22,7 +23,6 @@ class LoanRepayment(models.Model):
         return f"{self.profile.name} - Repaid {self.amount} ({self.repay_date})"
 
 
-# Helper model (optional but useful)
 class LoanSummary(models.Model):
     profile = models.OneToOneField(Profile, on_delete=models.CASCADE, related_name='loan_summary')
     total_loan = models.PositiveIntegerField(default=0)
@@ -31,3 +31,6 @@ class LoanSummary(models.Model):
     @property
     def remaining(self):
         return self.total_loan - self.total_repaid
+
+    def __str__(self):
+        return f"{self.profile.name} - Remaining: {self.remaining}"
