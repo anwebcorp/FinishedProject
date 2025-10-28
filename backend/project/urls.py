@@ -14,6 +14,7 @@ urlpatterns = [
     path('api/' , include('suppliers.urls')),
     path('api/', include('projectsss.urls')),
     path('api/' , include('demands.urls')),
+    path('api/' , include('loan.urls')),
 ] 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

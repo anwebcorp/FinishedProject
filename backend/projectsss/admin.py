@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     Project, Head, DailyExpense, MonthlyExpense,
-    Category, SubCategory, Bill, FinancialStatus,
+    Category, SubCategory, Bill, BillImage, FinancialStatus,
     Supplier, SupplierPayment, SupplierBill
 )
 
@@ -46,12 +46,17 @@ class SubCategoryAdmin(admin.ModelAdmin):
     search_fields = ("title",)
     list_filter = ("category",)
 
+class BillImageInline(admin.TabularInline):
+    model = BillImage
+    extra = 1
+
 
 @admin.register(Bill)
 class BillAdmin(admin.ModelAdmin):
-    list_display = ("id", "voucher_no", "date", "amount", "approved_by", "month", "category", "subcategory")
-    search_fields = ("voucher_no", "description", "approved_by")
-    list_filter = ("date", "month", "category", "subcategory")
+    list_display = ('id', 'voucher_no', 'date', 'amount', 'approved_by', 'month', 'category', 'subcategory')
+    search_fields = ('voucher_no', 'description', 'approved_by')
+    list_filter = ('date', 'month', 'category')
+    inlines = [BillImageInline]
 
 
 @admin.register(FinancialStatus)

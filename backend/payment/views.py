@@ -95,11 +95,11 @@ class DownloadSalarySlipView(APIView):
 
         # ---------- Employee Info ----------
         emp_data = [
-            ["<b>Employee Name:</b>", slip.profile.name],
-            ["<b>Month:</b>", slip.month],
-            ["<b>Basic Salary:</b>", f"{slip.basic_salary} PKR"],
-            ["<b>Total Deductions:</b>", f"{slip.total_deductions} PKR"],
-            ["<b>Total Allowances:</b>", f"{slip.total_allowances} PKR"],
+            ["Employee Name:", slip.profile.name],
+            ["Month:", slip.month],
+            ["Basic Salary:", f"{slip.basic_salary} PKR"],
+            ["Total Deductions:", f"{slip.total_deductions} PKR"],
+            ["Total Allowances:", f"{slip.total_allowances} PKR"],
         ]
         emp_table = Table(emp_data, colWidths=[180, 250])
         emp_table.setStyle(TableStyle([
@@ -113,7 +113,7 @@ class DownloadSalarySlipView(APIView):
         elements.append(Spacer(1, 0.3 * inch))
 
         # ---------- Deductions ----------
-        elements.append(Paragraph("<b>Deductions</b>", styles['Heading3']))
+        elements.append(Paragraph("Deductions", styles['Heading3']))
         deductions = slip.deductions.all()
         if deductions.exists():
             deduction_data = [["Reason", "Amount (PKR)"]]
@@ -132,7 +132,7 @@ class DownloadSalarySlipView(APIView):
         elements.append(Spacer(1, 0.3 * inch))
 
         # ---------- Allowances ----------
-        elements.append(Paragraph("<b>Allowances</b>", styles['Heading3']))
+        elements.append(Paragraph("Allowances", styles['Heading3']))
         allowances = slip.allowances.all()
         if allowances.exists():
             allowance_data = [["Name", "Amount (PKR)"]]
@@ -152,11 +152,11 @@ class DownloadSalarySlipView(APIView):
 
         # ---------- Net Pay ----------
         net_table = Table(
-            [["<b>Net Pay:</b>", f"<b>{slip.net_pay} PKR</b>"]],
+            [["Net Pay:", f"{slip.net_pay} PKR"]],
             colWidths=[180, 250]
         )
         net_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), colors.lightgreen),
+            ('BACKGROUND', (0, 0), (-1, -1), colors.whitesmoke),
             ('BOX', (0, 0), (-1, -1), 1, colors.green),
             ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
         ]))
