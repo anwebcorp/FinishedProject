@@ -3,8 +3,12 @@ from profilepage.models import Profile
 
 
 class PaymentMonth(models.Model):
-    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='salary_slips', null=True, blank=True)
+    STATUS_CHOICES = [
+        ('unpaid', 'Unpaid'),
+        ('paid', 'Paid'),
+    ]
 
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='salary_slips', null=True, blank=True)
     month = models.CharField(max_length=50)  # Example: "January 2025"
     basic_salary = models.PositiveIntegerField(default=0)
 
@@ -12,10 +16,17 @@ class PaymentMonth(models.Model):
     total_allowances = models.PositiveIntegerField(default=0)
     net_pay = models.PositiveIntegerField(default=0)
 
+    # ✅ New Field
+    payment_status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default='unpaid'
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.profile.name} - {self.month}"
+        return f"{self.profile.name} - {self.month} ({self.get_payment_status_display()})"
 
     def save(self, *args, **kwargs):
         # Calculate total deductions

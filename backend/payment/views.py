@@ -1,20 +1,40 @@
 from rest_framework import generics, permissions
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
-from .models import PaymentMonth, Deduction, Allowance
-from .serializers import PaymentMonthSerializer
-from profilepage.models import Profile
-
-
-from rest_framework.views import APIView
+from django.db import models
 from django.http import HttpResponse
+from rest_framework.views import APIView
+
+from io import BytesIO
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.units import inch
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer , Image
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
 from reportlab.lib.styles import getSampleStyleSheet
-from io import BytesIO
+from reportlab.lib.styles import ParagraphStyle
 
+from .models import PaymentMonth, Deduction, Allowance
+from .serializers import PaymentMonthSerializer
+from profilepage.models import Profile
+from attendance.models import MonthlyAttendance
+from loan.models import LoanSummary, LoanRepayment   # Loan models import kiye gaye
+from datetime import date
+
+# Month Mapping
+month_map = {
+    "Jan": 1, "January": 1,
+    "Feb": 2, "February": 2,
+    "Mar": 3, "March": 3,
+    "Apr": 4, "April": 4,
+    "May": 5,
+    "Jun": 6, "June": 6,
+    "Jul": 7, "July": 7,
+    "Aug": 8, "August": 8,
+    "Sep": 9, "Sept": 9, "September": 9,
+    "Oct": 10, "October": 10,
+    "Nov": 11, "November": 11,
+    "Dec": 12, "December": 12,
+}
 
 
 # ✅ Custom Permission
@@ -67,7 +87,7 @@ class MySalarySlipsView(generics.ListAPIView):
 
 class DownloadSalarySlipView(APIView):
     """
-    Professional Salary Slip PDF Generator
+    Professional Salary Slip PDF Generator (without Loan Section)
     """
 
     def get(self, request, pk):
@@ -82,34 +102,97 @@ class DownloadSalarySlipView(APIView):
         styles = getSampleStyleSheet()
 
         # ---------- Company Logo + Header ----------
-        logo_path = "static/images/company_logo.png"  # <--- apna logo yahan rakho
+        logo_path = "staticfiles/images/company_logo.png"
         try:
             logo = Image(logo_path, width=80, height=80)
+            elements.append(Spacer(1, -0.2 * inch))  # 👈 logo ko thoda upar kheenchne ke liye negative         spacing
             elements.append(logo)
         except Exception:
             pass
-
-        title = Paragraph("<b>NAFT Construction Company</b>", styles['Title'])
+        
+        title = Paragraph("<b>NAFT ASSOCIATES (PVT) LTD</b>", styles['Title'])
         elements.append(title)
+        
+        # 👇 sp        ace kam kar do heading aur salary slip ke beech
+        elements.append(Spacer(1, 0.05 * inch))
+
+        # ---- Salary Slip Heading (normal text) ----
+        salary_style = ParagraphStyle(
+           name="CenteredTitle",
+           parent=styles["Normal"],
+           alignment=1,  # 0=left, 1=center, 2=right
+           fontSize=16,  # font size increase
+           spaceBefore=-3,  # top space kam
+           spaceAfter=3,   # bottom space kam
+        )
+
+        salary_heading = Paragraph("Salary Slip", salary_style)
+        elements.append(salary_heading)
         elements.append(Spacer(1, 0.2 * inch))
 
         # ---------- Employee Info ----------
         emp_data = [
             ["Employee Name:", slip.profile.name],
+            ["Employee Designation:", slip.profile.Job_title],
             ["Month:", slip.month],
             ["Basic Salary:", f"{slip.basic_salary} PKR"],
             ["Total Deductions:", f"{slip.total_deductions} PKR"],
             ["Total Allowances:", f"{slip.total_allowances} PKR"],
         ]
         emp_table = Table(emp_data, colWidths=[180, 250])
+
+        # Highlight only the Employee Name row
         emp_table.setStyle(TableStyle([
             ('BOX', (0, 0), (-1, -1), 1, colors.black),
             ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.grey),
-            ('BACKGROUND', (0, 0), (-1, 0), colors.whitesmoke),
-            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('BACKGROUND', (0, 0), (1, 0), colors.lightgrey),  # highlight name row
         ]))
         elements.append(emp_table)
+        elements.append(Spacer(1, 0.4 * inch))
+
+        # ---------- Attendance Summary ----------
+        try:
+            month_str = slip.month.strip()
+            month_name, year = month_str.split()
+            month_number = month_map.get(month_name, None)
+            year = int(year)
+
+            if month_number:
+                attendance_summary = MonthlyAttendance.objects.filter(
+                    profile=slip.profile,
+                    year=year,
+                    month=month_number
+                ).first()
+            else:
+                attendance_summary = None
+        except Exception:
+            attendance_summary = None
+
+        elements.append(Paragraph("Attendance Summary", styles['Heading3']))
+
+        if attendance_summary:
+            att_data = [
+                ["Present Days", attendance_summary.total_present],
+                ["Absent Days", attendance_summary.total_absent],
+                ["Leave Days", attendance_summary.total_leave],
+            ]
+            att_table = Table(att_data, colWidths=[200, 200])
+            att_table.setStyle(TableStyle([
+                ('BOX', (0, 0), (-1, -1), 1, colors.black),
+                ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.grey),
+                ('BACKGROUND', (0, 0), (-1, 0), colors.lightgrey),
+            ]))
+            elements.append(att_table)
+
+            total_days = (
+                attendance_summary.total_present +
+                attendance_summary.total_absent +
+                attendance_summary.total_leave
+            )
+            elements.append(Spacer(1, 0.1 * inch))
+        else:
+            elements.append(Paragraph("No attendance data available for this month.", styles['Normal']))
+
         elements.append(Spacer(1, 0.3 * inch))
 
         # ---------- Deductions ----------
@@ -161,14 +244,14 @@ class DownloadSalarySlipView(APIView):
             ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
         ]))
         elements.append(net_table)
-        elements.append(Spacer(1, 0.5 * inch))
+        elements.append(Spacer(1, 0.8 * inch))
 
         # ---------- Signatures ----------
         signature_data = [
-            ["__________________", "__________________"],
-            ["Employee Signature", "Accounts Department"]
+            ["__________________", "__________________", "__________________"],
+            ["Employee Signature", "Accounts Department", "Project Director"]
         ]
-        sign_table = Table(signature_data, colWidths=[200, 200])
+        sign_table = Table(signature_data, colWidths=[160, 160, 160])
         sign_table.setStyle(TableStyle([
             ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
             ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Oblique'),
@@ -189,6 +272,6 @@ class DownloadSalarySlipView(APIView):
         buffer.close()
 
         response = HttpResponse(content_type='application/pdf')
-        response['Content-Disposition'] = f'attachment; filename="SalarySlip_{slip.profile.name}_{slip.month}.pdf"'
+        response['Content-Disposition'] = f'attachment; filename=\"SalarySlip_{slip.profile.name}_{slip.month}.pdf\"'
         response.write(pdf)
         return response

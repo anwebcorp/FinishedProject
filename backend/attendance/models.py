@@ -88,3 +88,36 @@ class Attendance(models.Model):
             monthly.total_absent = monthly.daily_records.filter(status="Absent").count()
             monthly.total_leave = monthly.daily_records.filter(status="Leave").count()
             monthly.save()
+
+
+
+
+
+"""
+from datetime import date, timedelta
+from attendance.models import Attendance
+from profilepage.models import Profile
+
+# jis employee ki attendance create karni hai
+profile = Profile.objects.get(name="Akash")
+
+# month aur year select karo
+start_date = date(2025, 10, 1)
+end_date = date(2025, 10, 31)
+
+# loop for daily attendance
+current_date = start_date
+while current_date <= end_date:
+    Attendance.objects.get_or_create(
+        profile=profile,
+        date=current_date,
+        defaults={
+            "status": "Present",  # tum yahan "Absent" ya mix logic bhi rakh sakte ho
+            "day": current_date.strftime("%A"),
+        }
+    )
+    current_date += timedelta(days=1)
+
+print("✅ October 2025 attendance created for Akash successfully!")
+
+"""

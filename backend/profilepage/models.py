@@ -21,6 +21,7 @@ class Profile(models.Model):
     image = models.ImageField(upload_to='profile_image/' , null=True , blank=True)
     employee_id = models.CharField(max_length=100)
     joining_date = models.DateField(null=True, blank=True)
+    basic_salary = models.IntegerField(default=0)
 
     def __str__(self):
         return self.name

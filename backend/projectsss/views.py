@@ -139,7 +139,7 @@ class BillSearchView(generics.ListAPIView):
         project_id = self.kwargs['project_id']
         return (
             Bill.objects.filter(
-                subcategory_categorymonthdaily_expensehead_project_id=project_id
+                subcategory__category__month__daily_expense__head__project_id=project_id
             ).order_by("voucher_no")
         )
 
@@ -176,7 +176,7 @@ class FinancialStatusListCreateView(generics.ListCreateAPIView):
         )["total"] or 0
 
         total_expenses = Bill.objects.filter(
-            subcategory_categorymonthdaily_expense_head_id=head_id
+            subcategory__category__month__daily_expense__head_id=head_id
         ).aggregate(total=Sum("amount"))["total"] or 0
 
         balance = total_received - total_expenses
