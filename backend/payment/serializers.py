@@ -15,6 +15,23 @@ class AllowanceSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'amount']
 
 
+from rest_framework import serializers
+from .models import PaymentMonth, Deduction, Allowance
+from profilepage.models import Profile
+
+
+class DeductionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Deduction
+        fields = ['id', 'reason', 'amount']
+
+
+class AllowanceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Allowance
+        fields = ['id', 'name', 'amount']
+
+
 class PaymentMonthSerializer(serializers.ModelSerializer):
     profile = serializers.PrimaryKeyRelatedField(queryset=Profile.objects.all(), required=True)
     profile_name = serializers.CharField(source='profile.name', read_only=True)
@@ -28,7 +45,7 @@ class PaymentMonthSerializer(serializers.ModelSerializer):
             'id', 'profile', 'profile_name', 'month', 'basic_salary',
             'deductions', 'allowances',
             'total_deductions', 'total_allowances', 'net_pay',
-            'created_at'
+            'payment_status', 'created_at'
         ]
         read_only_fields = ['total_deductions', 'total_allowances', 'net_pay', 'created_at']
 
@@ -57,26 +74,28 @@ class PaymentMonthSerializer(serializers.ModelSerializer):
 
     # ---------- Update ----------
     def update(self, instance, validated_data):
-        deductions_data = validated_data.pop('deductions', [])
-        allowances_data = validated_data.pop('allowances', [])
+        deductions_data = validated_data.pop('deductions', None)
+        allowances_data = validated_data.pop('allowances', None)
 
         # update normal fields
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
-        # reset and add deductions
-        instance.deductions.all().delete()
-        for deduction in deductions_data:
-            Deduction.objects.create(payment_month=instance, **deduction)
+        # only update deductions if provided
+        if deductions_data is not None:
+            instance.deductions.all().delete()
+            for deduction in deductions_data:
+                Deduction.objects.create(payment_month=instance, **deduction)
 
-        # reset and add allowances
-        instance.allowances.all().delete()
-        for allowance in allowances_data:
-            Allowance.objects.create(payment_month=instance, **allowance)
+        # only update allowances if provided
+        if allowances_data is not None:
+            instance.allowances.all().delete()
+            for allowance in allowances_data:
+                Allowance.objects.create(payment_month=instance, **allowance)
 
-        # update totals
-        instance.total_deductions = sum(d['amount'] for d in deductions_data)
-        instance.total_allowances = sum(a['amount'] for a in allowances_data)
+        # update totals only if related data changed
+        instance.total_deductions = sum(d.amount for d in instance.deductions.all())
+        instance.total_allowances = sum(a.amount for a in instance.allowances.all())
         instance.net_pay = instance.basic_salary - instance.total_deductions + instance.total_allowances
         instance.save()
 

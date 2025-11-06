@@ -7,6 +7,13 @@ from .serializers import AttendanceSerializer, MonthlyAttendanceSerializer
 from rest_framework import permissions
 from django.db import transaction
 
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
+from django.http import HttpResponse
+from django.utils import timezone
+from datetime import datetime
+from .models import Attendance
+
 # ----------- Attendance Create (Employee) -------------
 class AttendanceCreateView(generics.CreateAPIView):
     queryset = Attendance.objects.all()
@@ -100,3 +107,78 @@ class MonthlyAttendanceListView(generics.ListAPIView):
 
 
 
+
+class DailyAttendancePDFView(generics.GenericAPIView):
+    permission_classes = [IsAdminUser]  # sirf admin ke liye, ya IsAuthenticated for all
+
+    def get(self, request, *args, **kwargs):
+        # --- Get date param ---
+        date_str = request.query_params.get("date")
+        if date_str:
+            try:
+                selected_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+            except ValueError:
+                return Response({"error": "Invalid date format. Use YYYY-MM-DD."}, status=400)
+        else:
+            selected_date = timezone.localdate()  # default today
+
+        # --- Query all attendance records for that date ---
+        attendances = Attendance.objects.filter(date=selected_date).select_related("profile")
+
+        if not attendances.exists():
+            return Response({"error": f"No attendance found for {selected_date}"}, status=404)
+
+        # --- Create PDF response ---
+        response = HttpResponse(content_type='application/pdf')
+        filename = f"Attendance_{selected_date}.pdf"
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+
+        p = canvas.Canvas(response, pagesize=A4)
+        width, height = A4
+
+        # --- Title ---
+        p.setFont("Helvetica-Bold", 16)
+        p.drawCentredString(width / 2, height - 50, "Daily Attendance Sheet")
+
+        p.setFont("Helvetica", 12)
+        p.drawCentredString(width / 2, height - 70, f"Date: {selected_date.strftime('%d %B %Y')}")
+
+        # --- Table headers ---
+        y = height - 110
+        p.setFont("Helvetica-Bold", 11)
+        p.drawString(50, y, "Name")
+        p.drawString(200, y, "Day")
+        p.drawString(300, y, "Time")
+        p.drawString(400, y, "Status")
+
+        y -= 20
+        p.line(40, y + 10, width - 40, y + 10)
+
+        # --- Table rows ---
+        p.setFont("Helvetica", 10)
+        for record in attendances:
+            if y < 100:  # new page if space ends
+                p.showPage()
+                y = height - 100
+                p.setFont("Helvetica-Bold", 11)
+                p.drawString(50, y, "Name")
+                p.drawString(200, y, "Day")
+                p.drawString(300, y, "Time")
+                p.drawString(400, y, "Status")
+                y -= 20
+                p.setFont("Helvetica", 10)
+
+            p.drawString(50, y, record.profile.name)
+            p.drawString(200, y, record.day)
+            p.drawString(300, y, record.time.strftime("%I:%M %p"))
+            p.drawString(400, y, record.status)
+            y -= 18
+
+        # --- Footer ---
+        p.setFont("Helvetica-Oblique", 9)
+        p.drawRightString(width - 40, 40, f"Generated on {timezone.now().strftime('%d-%m-%Y %I:%M %p')}")
+
+        p.showPage()
+        p.save()
+
+        return response
