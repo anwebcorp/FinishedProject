@@ -9,10 +9,12 @@ from django.db import transaction
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
+from reportlab.lib import colors
 from django.http import HttpResponse
 from django.utils import timezone
 from datetime import datetime
 from .models import Attendance
+from profilepage.models import Profile
 
 # ----------- Attendance Create (Employee) -------------
 class AttendanceCreateView(generics.CreateAPIView):
@@ -67,7 +69,7 @@ class AttendanceCreateView(generics.CreateAPIView):
             )
 
 
-# ----------- Daily Attendance List (Admin only) -------------
+
 class DailyAttendanceAdminView(generics.ListAPIView):
     serializer_class = AttendanceSerializer
     permission_classes = [IsAdminUser]
@@ -75,8 +77,9 @@ class DailyAttendanceAdminView(generics.ListAPIView):
     def get_queryset(self):
         date_param = self.request.query_params.get('date')
         if date_param:
-            return Attendance.objects.filter(date=date_param).select_related('profile').order_by('profile__id')
-        return Attendance.objects.filter(date=timezone.localdate()).select_related('profile').order_by('profile__id')
+            return Attendance.objects.filter(date=date_param).select_related('profile').order_by('-date', 'profile__id')
+        return Attendance.objects.filter(date=timezone.localdate()).select_related('profile').order_by('-date', 'profile__id')
+
 
 
 # ----------- Monthly Attendance (Employee self view) -------------
@@ -105,80 +108,140 @@ class MonthlyAttendanceListView(generics.ListAPIView):
         return MonthlyAttendance.objects.none()
 
 
-
-
-
 class DailyAttendancePDFView(generics.GenericAPIView):
-    permission_classes = [IsAdminUser]  # sirf admin ke liye, ya IsAuthenticated for all
+    permission_classes = [IsAdminUser]
 
     def get(self, request, *args, **kwargs):
-        # --- Get date param ---
-        date_str = request.query_params.get("date")
-        if date_str:
-            try:
-                selected_date = datetime.strptime(date_str, "%Y-%m-%d").date()
-            except ValueError:
-                return Response({"error": "Invalid date format. Use YYYY-MM-DD."}, status=400)
-        else:
-            selected_date = timezone.localdate()  # default today
+        today = timezone.localdate()
+        employees = Profile.objects.all().order_by("name")
 
-        # --- Query all attendance records for that date ---
-        attendances = Attendance.objects.filter(date=selected_date).select_related("profile")
-
-        if not attendances.exists():
-            return Response({"error": f"No attendance found for {selected_date}"}, status=404)
-
-        # --- Create PDF response ---
-        response = HttpResponse(content_type='application/pdf')
-        filename = f"Attendance_{selected_date}.pdf"
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
-
+        # PDF Response
+        response = HttpResponse(content_type="application/pdf")
+        filename = f"Daily_Attendance_{today}.pdf"
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
         p = canvas.Canvas(response, pagesize=A4)
         width, height = A4
 
-        # --- Title ---
+        # Title
         p.setFont("Helvetica-Bold", 16)
-        p.drawCentredString(width / 2, height - 50, "Daily Attendance Sheet")
+        p.drawCentredString(width / 2, height - 50, "Daily Attendance Report")
 
+        # Date
         p.setFont("Helvetica", 12)
-        p.drawCentredString(width / 2, height - 70, f"Date: {selected_date.strftime('%d %B %Y')}")
+        p.drawCentredString(width / 2, height - 75, f"Date: {today.strftime('%d %B %Y')}")
 
-        # --- Table headers ---
-        y = height - 110
+        # ============ SUMMARY COUNTS ===========
+        present_count = Attendance.objects.filter(date=today, status="Present").count()
+        absent_count = Attendance.objects.filter(date=today, status="Absent").count()
+        leave_count = Attendance.objects.filter(date=today, status="Leave").count()
+
+        marked_profiles = Attendance.objects.filter(date=today).values_list("profile_id", flat=True)
+        not_marked_count = Profile.objects.exclude(id__in=marked_profiles).count()
+
+        # NEW Summary Position (More down, bigger, closer)
+        summary_y = height - 105
+        p.setFont("Helvetica-Bold", 13)   # Bigger font
+
+        p.drawString(80, summary_y, f"Present: {present_count}")
+        p.drawString(210, summary_y, f"Absent: {absent_count}")
+        p.drawString(320, summary_y, f"Leave: {leave_count}")
+        p.drawString(430, summary_y, f"Not Marked: {not_marked_count}")
+        # ======================================
+
+        # ============ TABLE HEADERS (More down) ============
+        y = height - 150    # moved further down +20
         p.setFont("Helvetica-Bold", 11)
-        p.drawString(50, y, "Name")
-        p.drawString(200, y, "Day")
-        p.drawString(300, y, "Time")
-        p.drawString(400, y, "Status")
 
-        y -= 20
-        p.line(40, y + 10, width - 40, y + 10)
+        headers = ["No.", "Employee Name", "Designation", "Time", "Status", "Remarks"]
+        header_x = [45, 90, 230, 345, 425, 505]
 
-        # --- Table rows ---
+        for i, header in enumerate(headers):
+            p.drawString(header_x[i], y, header)
+
+        y -= 10
+        p.line(30, y, width - 30, y)
+        y -= 12
+
+        # Loop
         p.setFont("Helvetica", 10)
-        for record in attendances:
-            if y < 100:  # new page if space ends
+        count = 1
+
+        for emp in employees:
+            row_height = 22
+            record = Attendance.objects.filter(profile=emp, date=today).first()
+
+            if y < 120:
                 p.showPage()
-                y = height - 100
+
+                # Title
+                p.setFont("Helvetica-Bold", 16)
+                p.drawCentredString(width / 2, height - 50, "Daily Attendance Report")
+
+                # Date
+                p.setFont("Helvetica", 12)
+                p.drawCentredString(width / 2, height - 75, f"Date: {today.strftime('%d %B %Y')}")
+
+                # SUMMARY (same position on new page)
+                summary_y = height - 105
+                p.setFont("Helvetica-Bold", 13)
+                p.drawString(80, summary_y, f"Present: {present_count}")
+                p.drawString(210, summary_y, f"Absent: {absent_count}")
+                p.drawString(320, summary_y, f"Leave: {leave_count}")
+                p.drawString(430, summary_y, f"Not Marked: {not_marked_count}")
+
+                # Table headers again
+                y = height - 150
                 p.setFont("Helvetica-Bold", 11)
-                p.drawString(50, y, "Name")
-                p.drawString(200, y, "Day")
-                p.drawString(300, y, "Time")
-                p.drawString(400, y, "Status")
-                y -= 20
+                for i, header in enumerate(headers):
+                    p.drawString(header_x[i], y, header)
+                y -= 10
+                p.line(30, y, width - 30, y)
+                y -= 12
                 p.setFont("Helvetica", 10)
 
-            p.drawString(50, y, record.profile.name)
-            p.drawString(200, y, record.day)
-            p.drawString(300, y, record.time.strftime("%I:%M %p"))
-            p.drawString(400, y, record.status)
-            y -= 18
+            # Background color
+            if record:
+                if record.status.lower() == "present":
+                    p.setFillColorRGB(0.85, 1, 0.85)
+                elif record.status.lower() in ["leave", "absent"]:
+                    p.setFillColorRGB(1, 0.85, 0.85)
+                else:
+                    p.setFillColorRGB(1, 1, 1)
+            else:
+                p.setFillColorRGB(1, 1, 1)
 
-        # --- Footer ---
-        p.setFont("Helvetica-Oblique", 9)
-        p.drawRightString(width - 40, 40, f"Generated on {timezone.now().strftime('%d-%m-%Y %I:%M %p')}")
+            p.rect(30, y - row_height + 4, width - 60, row_height, stroke=0, fill=1)
+            p.setFillColorRGB(0, 0, 0)
+
+            text_y = y - row_height / 2 + 5
+
+            p.drawString(header_x[0], text_y, str(count))
+            p.drawString(header_x[1], text_y, emp.name)
+            p.drawString(header_x[2], text_y, emp.Job_title or "—")
+
+            if record:
+                p.drawString(header_x[3], text_y, record.time.strftime("%I:%M %p"))
+                p.drawString(header_x[4], text_y, record.status)
+            else:
+                p.drawString(header_x[3], text_y, "—")
+                p.drawString(header_x[4], text_y, "Not Marked")
+
+            p.drawString(header_x[5], text_y, " ")
+
+            p.setStrokeColor(colors.black)
+            p.line(30, y - row_height + 4, width - 30, y - row_height + 4)
+
+            y -= row_height
+            count += 1
+
+        # Signatures
+        p.setFont("Helvetica", 11)
+        p.drawString(60, y - 110, "________________________")
+        p.drawString(80, y - 125, "Project Manager")
+
+        p.drawString(360, y - 110, "________________________")
+        p.drawString(380, y - 125, "Project Director")
 
         p.showPage()
         p.save()
-
         return response

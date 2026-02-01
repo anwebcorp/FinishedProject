@@ -23,12 +23,3 @@ urlpatterns = [
 
 ]
 
-
-
-"""
-from loans.models import LoanSummary
-from profilepage.models import Profile
-
-profile = Profile.objects.get(name="Muhammad Mubeen")  # ya jo employee hai
-LoanSummary.objects.filter(profile=profile)
-"""
