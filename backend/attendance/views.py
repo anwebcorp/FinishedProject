@@ -6,6 +6,7 @@ from .models import Attendance, MonthlyAttendance, AttendanceWindow
 from .serializers import AttendanceSerializer, MonthlyAttendanceSerializer
 from rest_framework import permissions
 from django.db import transaction
+from rest_framework.views import APIView
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -15,6 +16,7 @@ from django.utils import timezone
 from datetime import datetime
 from .models import Attendance
 from profilepage.models import Profile
+from io import BytesIO
 
 # ----------- Attendance Create (Employee) -------------
 class AttendanceCreateView(generics.CreateAPIView):
@@ -244,4 +246,70 @@ class DailyAttendancePDFView(generics.GenericAPIView):
 
         p.showPage()
         p.save()
+        return response
+
+
+
+
+
+def generate_monthly_pdf(monthly):
+    attendances = monthly.daily_records.all().order_by('date')
+    
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4)
+    width, height = A4
+
+    # --- Title ---
+    pdf.setFont("Helvetica-Bold", 16)
+    pdf.drawCentredString(width/2, height-50, f"Attendance Report - {monthly.profile.name} ({monthly.month}/{monthly.year})")
+
+    # --- Table headers ---
+    pdf.setFont("Helvetica-Bold", 12)
+    pdf.drawString(50, height-100, "Date")
+    pdf.drawString(150, height-100, "Day")
+    pdf.drawString(300, height-100, "Status")
+    pdf.drawString(400, height-100, "Location")
+
+    y = height - 120
+    pdf.setFont("Helvetica", 12)
+    for att in attendances:
+        pdf.drawString(50, y, str(att.date))
+        pdf.drawString(150, y, att.day)
+        pdf.drawString(300, y, att.status)
+        pdf.drawString(400, y, att.location or "-")
+        y -= 20
+        if y < 50:
+            pdf.showPage()
+            y = height - 50
+
+    # --- Totals ---
+    y -= 20
+    pdf.setFont("Helvetica-Bold", 12)
+    pdf.drawString(50, y, f"Total Present: {monthly.total_present}")
+    pdf.drawString(200, y, f"Total Absent: {monthly.total_absent}")
+    pdf.drawString(350, y, f"Total Leave: {monthly.total_leave}")
+
+    pdf.save()
+    buffer.seek(0)
+    return buffer
+
+
+
+
+class MonthlyAttendancePDFView(APIView):
+    permission_classes = [IsAdminUser]  # ✅ sirf admin
+
+    def get(self, request, profile_id, year, month):
+        # MonthlyAttendance fetch karo
+        monthly = MonthlyAttendance.objects.filter(
+            profile_id=profile_id, year=year, month=month
+        ).first()
+
+        if not monthly:
+            return Response({"error": "Attendance not found"}, status=404)
+
+        # PDF generate
+        pdf_buffer = generate_monthly_pdf(monthly)
+        response = HttpResponse(pdf_buffer, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="attendance_{profile_id}_{month}_{year}.pdf"'
         return response
